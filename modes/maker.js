@@ -1,4 +1,4 @@
-// Model name, pick the maker. Data: ../data/maker.js, made by ../make-data.mjs from the app's own code.
+// Model name, pick the maker. Data: ../data/maker.js, made by ../tools/make-data.mjs.
 (root => {
   const Shift = root.Shift;
   let types = null, starters = null;

@@ -1,4 +1,4 @@
-/* ShiftSight, look "Dim 2" (../looks/dim2/SPEC.md): graphite ground, cars cut out and standing in the screen's own
+/* ShiftSight: graphite ground, cars cut out and standing in the screen's own
    space, light keycaps with a real lip, and a four-colour data palette. #app is the screen; its size drives the car. */
 :root{
   --ground:#1D1E20; --pool:#3A3D43; --surface:#2B2D31; --surface-2:#3A3D42; --line:#36383D;
@@ -438,7 +438,7 @@ button.side:active:not(:disabled){transform:translateY(2px)}
 .play--wrong .stage--text .bay::before{opacity:.55}
 .car--alt:not(.is-clean){visibility:hidden}
 
-/* ================= the library flow (../looks/dim2/flow/SPEC.md) ================= */
+/* ================= the library flow ================= */
 .car--grey img{opacity:.9}
 .chip--met{background:var(--surface-2);color:var(--ink)}
 .stack{position:relative;display:block;width:100%;aspect-ratio:2/1}

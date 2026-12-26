@@ -1,4 +1,4 @@
-// Saving and sharing a file, after ../../../platform.js. An artifact's frame blocks page-started downloads,
+// Saving and sharing a file. An artifact's frame blocks page-started downloads,
 // so there the "downloads" capability is used when it is present.
 window.Shift.save = (() => {
   const inArtifact = () => typeof window.claude?.use === 'function';

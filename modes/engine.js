@@ -1,4 +1,4 @@
-// A year, trim and market; pick the engine. Data: ../data/engine.js, made from the app's engine quiz, trivia included.
+// A year, trim and market; pick the engine. Data: ../data/engine.js, made from ../source/engine-questions.js.
 (root => {
   const Shift = root.Shift;
   const layout = e => e.split(' ').at(-1);
