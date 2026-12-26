@@ -2,7 +2,7 @@
 // It asks the registries what to draw and names no mode or set.
 (() => {
   const Shift = window.Shift;
-  const { esc, num, icon, mark, car, cut, covers, pieces, label, credit, key, iconButton, figure } = Shift.ui;
+  const { esc, num, icon, mark, penMark, car, cut, covers, pieces, label, credit, key, iconButton, figure } = Shift.ui;
   const KEY = 'shiftsight-proto-v2';
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -171,8 +171,14 @@
     const lib = app.session.library(), c = lib.car(result.car);
     const all = lib.count(), type = lib.groups('type').find(g => g.name === c.type);
     const turning = live && !reduced.matches;
-    return `<button type="button" class="gain gain--joined${turning ? ' is-live' : ''}" data-act="car" data-id="${esc(c.id)}"><span class="gain__pic">${Shift.flow.stack(c)}</span>
+    return `<button type="button" class="gain gain--joined${turning ? ' is-live' : ''}" data-act="car" data-id="${esc(c.id)}"><span class="gain__pic">${Shift.flow.stack(c)}${result.fromMemory ? penMark : ''}</span>
       <span class="gain__text"><span class="gain__line">Joined your library</span><span class="gain__num"><span>${figure(all.in, 'of ' + num(all.total))}</span><span class="gain__and">${esc(type.label)} ${figure(type.in, 'of ' + num(type.total))}</span></span></span></button>`;
+  }
+  // A car that was already yours, now named with nothing to choose from.
+  function memoryHTML(result) {
+    const lib = app.session.library(), c = lib.car(result.car), all = lib.count();
+    return `<button type="button" class="gain gain--typed" data-act="car" data-id="${esc(c.id)}"><span class="gain__pic">${car(c, { v: 's' })}${penMark}</span>
+      <span class="gain__text"><span class="gain__line">Typed from memory</span><span class="gain__num"><span>${figure(all.typed, 'of ' + num(all.total))}</span></span></span></button>`;
   }
   const metHTML = result => `<div class="gain gain--met"><span class="gain__pic">${car(app.session.library().car(result.car), { v: 'g' })}</span>
     <span class="gain__text"><span class="gain__line">Met, not in your library yet</span><span class="gain__num">It stays grey until you name it.</span></span></div>`;
@@ -278,6 +284,7 @@
     const chosen = picked || result.typed ? pickHTML(g, result, kind, picked) : '';
     const waits = mode.adds && kind !== 'right' && state === 'met';
     const slot = result.joined ? joinedHTML(result, live)
+      : result.fromMemory ? memoryHTML(result)
       : waits ? chosen || metHTML(result)
       : !teach.key && kind !== 'wrong' ? '' : kind === 'right' ? result.filled ? filledHTML(result) : carRow(teach, state === 'in' ? 'In your library. Car page' : 'Car page')
       : kind === 'none' ? carRow(teach, 'Car page') : chosen;

@@ -10,12 +10,15 @@
     half: '<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M10 3a7 7 0 0 0 0 14z" fill="currentColor"/>',
     back: stroke('M12.5 4.5L7 10l5.5 5.5'), next: stroke('M7.5 4.5L13 10l-5.5 5.5'), swap: stroke('M4 7h11l-3-3M16 13H5l3 3'),
     expand: stroke('M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4'),
-    menu: stroke('M3.5 6.5h13M3.5 13.5h13', 2)
+    menu: stroke('M3.5 6.5h13M3.5 13.5h13', 2),
+    pen: stroke('M4 16l.8-3.6L13.2 4a1.6 1.6 0 0 1 2.3 0l.5.5a1.6 1.6 0 0 1 0 2.3L7.6 15.2z', 2)
   };
   const icon = name => `<svg class="icon" viewBox="0 0 20 20" aria-hidden="true">${paths[name]}</svg>`;
 
   // The outcome badge. Its outline differs as well as its colour: disc, square, half ring, dashed ring.
   const verdictIcons = { right: 'check', wrong: 'cross', partial: 'half', none: 'none' };
+  // On a car whose name was typed from memory, in Expert.
+  const penMark = `<span class="pen">${icon('pen')}<span class="sr">Typed from memory.</span></span>`;
   const mark = kind => `<span class="mark mark--${kind}">${icon(verdictIcons[kind])}</span>`;
 
   // The ShiftSight mark, from the app's assets/mark.svg. Colours are tokens.
@@ -114,5 +117,5 @@
   // Which colour of the data palette a mode's knowledge wears.
   const partOf = mode => ({ cars: 'model', models: 'maker', engines: 'engine', trivia: 'trivia' }[mode.collection.id] || 'facts');
 
-  Shift.ui = { esc, num, icon, mark, logo, markPaths, car, cut, covers, pieces, name, engine, label, credit, creditText, button, key, iconButton, meter, figure, statBlock, listRow, garageRow, partOf, statusWords };
+  Shift.ui = { esc, num, icon, mark, penMark, logo, markPaths, car, cut, covers, pieces, name, engine, label, credit, creditText, button, key, iconButton, meter, figure, statBlock, listRow, garageRow, partOf, statusWords };
 })(window);

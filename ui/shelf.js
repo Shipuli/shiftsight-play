@@ -1,7 +1,7 @@
 // Your library: the cars as places to fill. The whole list, one group, one car.
 (root => {
   const Shift = root.Shift;
-  const { esc, num, icon, car, label, credit, key, meter, figure, listRow } = Shift.ui;
+  const { esc, num, icon, car, label, credit, key, meter, figure, listRow, penMark } = Shift.ui;
   const PAGE = 48, FACES = 8, FOUND = 60;
   const FILTERS = [['all', 'All'], ['in', 'Yours'], ['met', 'To learn'], ['unseen', 'Not seen'], ['complete', '100%']];
   const done = `<svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor"/><path d="M6 10.3l2.8 2.8L14 7.4" fill="none" stroke="#1D1E20" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -15,13 +15,13 @@
     const turns = mine && app.newCars?.has(c.id);
     const complete = mine && lib.complete(c.id);
     return `<li class="shelf__item shelf__item--${state}${complete ? ' shelf__item--full' : ''}${turns ? ' is-new' : ''}"><button type="button" class="shelf__body" data-act="car" data-id="${esc(c.id)}">
-      <span class="shelf__pic">${turns ? Shift.flow.stack(c) : car(c, { v: mine ? 's' : 'g' })}${complete ? `<span class="shelf__done"><span aria-hidden="true">100%</span><span class="sr">Complete.</span></span>` : ''}${mine ? '' : '<span class="shelf__met" aria-hidden="true">met</span>'}</span>
+      <span class="shelf__pic">${turns ? Shift.flow.stack(c) : car(c, { v: mine ? 's' : 'g' })}${lib.typed(c.id) ? penMark : ''}${complete ? `<span class="shelf__done"><span aria-hidden="true">100%</span><span class="sr">Complete.</span></span>` : ''}${mine ? '' : '<span class="shelf__met" aria-hidden="true">met</span>'}</span>
       <span class="shelf__name">${label(c.make, c.name)}</span>${mine ? '' : '<span class="sr">met, not in your library yet</span>'}</button></li>`;
   }
   const shelf = (app, lib, list, cls = '') => `<ul class="shelf ${cls}">${list.map(c => item(app, lib, c)).join('')}</ul>`;
 
   const headline = n => !n.in && !n.met ? 'Empty for now. Every car you name turns from grey to colour here.'
-    : `<span class="num">${num(n.complete)}</span> complete. <span class="num">${num(n.met)}</span> met and waiting to be named.`;
+    : `<span class="num">${num(n.complete)}</span> complete. <span class="num">${num(n.met)}</span> met and waiting to be named.${n.typed ? ` <span class="num">${num(n.typed)}</span> typed from memory.` : ''}`;
   const libHead = n => `<section class="lib-head"><p class="lib-head__count">${figure(n.in, `of ${num(n.total)} cars`)}</p>${meter(n.in / n.total)}<p class="lib-head__line">${headline(n)}</p></section>`;
   const seg = (app, n) => `<div class="seg" role="group" aria-label="Show">${FILTERS.map(([id, text]) =>
     `<button type="button" data-act="lib-filter" data-filter="${id}" aria-pressed="${app.lib.filter === id}">${text}${id === 'all' ? '' : `<span class="seg__n">${num(n[id])}</span>`}</button>`).join('')}</div>`;
@@ -107,7 +107,7 @@
       <div class="page page--car">
         <div class="model__photo">${mine ? `<button type="button" class="model__zoom" data-act="zoom" aria-label="Enlarge photo"><span class="bay">${car(c, { alt: c.name })}</span></button>` : `<span class="bay bay--met">${car(c, { v: 'g', alt: `${c.name}, not yet yours` })}</span>`}${credit(c)}</div>
         <div class="model__body"><h2 class="model__name">${label(c.make, c.name)}</h2>
-          <p class="model__state">${mine ? '<span class="chip chip--model">In your library</span>' : '<span class="chip chip--met">Met, not named yet</span>'}<span class="model__open">${complete ? `<span class="model__done">${done}</span>100% complete` : !mine || lib.canComplete(id) ? `${figure(filled, 'of ' + parts.length)} filled in` : ''}</span></p>
+          <p class="model__state">${mine ? '<span class="chip chip--model">In your library</span>' + (lib.typed(id) ? `<span class="chip chip--pen">${icon('pen')}Typed from memory</span>` : '') : '<span class="chip chip--met">Met, not named yet</span>'}<span class="model__open">${complete ? `<span class="model__done">${done}</span>100% complete` : !mine || lib.canComplete(id) ? `${figure(filled, 'of ' + parts.length)} filled in` : ''}</span></p>
           <dl class="parts">${parts.map(p => `<div class="part part--${colour[p.id]}${p.filled ? ' is-known' : ''}"><dt>${p.label}</dt><dd>${p.filled ? esc(p.value) : 'Still open'}</dd></div>`).join('')}</dl>
           ${hint ? `<p class="model__hint">${hint}</p>` : ''}
           ${specSheet(app, c)}

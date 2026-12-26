@@ -2,7 +2,7 @@
 // Markup only, apart from the join motion; app.js moves between the screens.
 (root => {
   const Shift = root.Shift;
-  const { esc, num, icon, logo, car, label, key, meter, figure, partOf } = Shift.ui;
+  const { esc, num, icon, logo, penMark, car, label, key, meter, figure, partOf } = Shift.ui;
   const many = (n, one, more = one + 's') => `${num(n)} ${n === 1 ? one : more}`;
   // A car as a place in the library: grey underneath, the colour picture over it once it is yours.
   const stack = c => `<span class="stack">${car(c, { v: 'g', cls: 'stack__under' })}${car(c, { v: 's', cls: 'stack__colour' })}</span>`;
@@ -173,7 +173,7 @@
       // In a mode that fills pages, a grey car that was just filled says so.
       const tag = state === 'in' ? '' : x.filled ? '<span class="slot__tag slot__tag--filled" aria-hidden="true">filled</span>' : '<span class="slot__tag" aria-hidden="true">met</span>';
       return `<li class="slot slot--${turns ? 'wait' : state === 'in' ? 'in' : 'met'}${turns ? ' slot--join' : ''}" style="--i:${turns ? i++ : 0}"><button type="button" data-act="car" data-id="${esc(c.id)}" aria-label="${esc(c.name)}: ${words}${x.filled ? ', page filled in' : ''}">
-        ${state === 'in' ? stack(c) : car(c, { v: 'g' })}<span class="slot__name" aria-hidden="true">${esc(short)}</span>${tag}</button></li>`;
+        ${state === 'in' ? stack(c) : car(c, { v: 'g' })}${mode.answerType === 'typed' && x.right ? penMark : ''}<span class="slot__name" aria-hidden="true">${esc(short)}</span>${tag}</button></li>`;
     }).join('');
   }
 
@@ -187,15 +187,16 @@
     const completed = g.current.answers.filter(a => a.completed).length;
     // In a game that is not about pages: what the player knows now and did not when the round began.
     const learned = mode.counts === 'answers' ? list.filter(x => x.right && g.current.before?.[x.id] !== 'named' && g.current.before?.[x.id] !== 'close').length : 0;
-    const count = mode.adds ? joined.length : learned || filled;
+    const typed = g.current.answers.filter(a => a.fromMemory).length;
+    const count = mode.adds ? joined.length || typed : learned || filled;
     // The longest run that went through this round.
     const run = Math.max(0, ...g.current.answers.map(a => a.combo || 0));
     let head, sub;
     if (mode.adds) {
-      head = count ? `${count === 1 ? 'car' : 'cars'} joined your library` : 'No new cars this time';
+      head = !joined.length && typed ? `${typed === 1 ? 'car' : 'cars'} typed from memory` : count ? `${count === 1 ? 'car' : 'cars'} joined your library` : 'No new cars this time';
       const rest = met ? `${met === 1 ? 'One is' : `${num(met)} are`} met and ${met === 1 ? 'stays' : 'stay'} grey until you name ${met === 1 ? 'it' : 'them'}.` : '';
       const had = list.length - joined.length - met;
-      sub = [`${right} of ${asked} right${run >= 3 ? `, ${run} in a row` : ''}.`, count || !met ? '' : 'You have seen them now, and they come back.', rest, had ? `${had === list.length ? 'All' : num(had)} ${had === 1 ? 'was' : 'were'} already yours.` : ''].filter(Boolean).join(' ');
+      sub = [`${right} of ${asked} right${run >= 3 ? `, ${run} in a row` : ''}.`, count || !met ? '' : 'You have seen them now, and they come back.', typed ? '' : rest, had && !typed ? `${had === list.length ? 'All' : num(had)} ${had === 1 ? 'was' : 'were'} already yours.` : '', joined.length && typed ? `${num(typed)} typed from memory for the first time.` : ''].filter(Boolean).join(' ');
     } else {
       if (mode.counts === 'answers') head = learned ? `new ${learned === 1 ? 'answer' : 'answers'} you know` : 'No new answers this time';
       else head = count ? `${count === 1 ? 'page' : 'pages'} filled in` : 'No new pages this time';

@@ -783,3 +783,7 @@ button.side:active:not(:disabled){transform:translateY(2px)}
 .specs dt{color:var(--ink-2);font:400 15px/20px var(--text)} .specs dd{color:var(--d-met);font:500 16px/20px var(--display);text-align:right} .specs .is-known dd{color:var(--ink)}
 .meter[style^="--v:0.0000"] i{display:none}
 @media (max-width:359px){ .progress,.stat-card__top{grid-template-columns:104px minmax(0,1fr);column-gap:14px} .dial__text{font-size:12px} .dial__text b{font-size:26px;line-height:28px} .rank__name{font-size:26px;line-height:30px} .rank__name--long{font-size:20px;line-height:26px} }
+/* the pen: a car named in Expert, with nothing to choose from */
+.pen{position:absolute;left:0;top:0;z-index:1;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--key);color:var(--key-ink);box-shadow:0 2px 0 var(--key-lip)} .pen .icon{width:15px;height:15px}
+.gain__pic,.slot>button{position:relative} .slot .pen{left:4px;top:4px}
+.chip--pen{display:inline-flex;align-items:center;gap:4px;background:var(--key);color:var(--key-ink)} .chip--pen .icon{width:14px;height:14px}

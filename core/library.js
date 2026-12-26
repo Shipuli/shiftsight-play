@@ -44,6 +44,7 @@
           if (!rec.right) continue;
           if (mode.adds) {
             x.named += rec.right;
+            if (mode.answerType === 'typed') x.typed = true;
             x.at = Math.min(x.at, rec.at || 0);
             continue;
           }
@@ -61,6 +62,8 @@
 
     const lib = { cars, total: cars.length, car: id => byId.get(id), idsFor: key => byKey.get(key) || [] };
     lib.state = id => { const x = info.get(id); return x?.named ? 'in' : x?.met ? 'met' : 'unseen'; };
+    // Its name was typed from the photo alone, with nothing to choose from. A mark of its own; it changes no other count.
+    lib.typed = id => !!info.get(id)?.typed;
     lib.joinedAt = id => lib.state(id) === 'in' ? state.joined?.[id] ?? info.get(id).at : 0;
     lib.parts = id => {
       const x = info.get(id), car = byId.get(id), mine = lib.state(id) === 'in';
@@ -74,8 +77,8 @@
     lib.canComplete = id => has.get(id).size > 2;
     lib.complete = id => lib.canComplete(id) && lib.state(id) === 'in' && lib.parts(id).every(p => p.filled);
     lib.count = (list = cars) => {
-      const n = { total: list.length, in: 0, met: 0, unseen: 0, complete: 0 };
-      for (const c of list) { n[lib.state(c.id)]++; if (lib.complete(c.id)) n.complete++; }
+      const n = { total: list.length, in: 0, met: 0, unseen: 0, complete: 0, typed: 0 };
+      for (const c of list) { n[lib.state(c.id)]++; if (lib.complete(c.id)) n.complete++; if (lib.typed(c.id)) n.typed++; }
       return n;
     };
     // How much of the whole game is done: every part of every page. Naming all the cars is only a good half of it.

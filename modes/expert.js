@@ -9,7 +9,7 @@
   };
   Shift.mode({
     ...Shift.cars,
-    id: 'expert', adds: true, name: 'Expert', description: 'See a photo and type the name. Nothing to choose from.',
+    id: 'expert', adds: true, name: 'Expert', description: 'See a photo and type the name. Each one you know gets a pen mark.',
     answerType: 'typed', levels: ['From memory'], placeholder: 'Model name; maker optional',
     check: (car, text) => names(car).includes(Shift.plain(text)),
     pick(car, text) { return this.items().find(o => o.id !== car.id && names(o).includes(Shift.plain(text)))?.id ?? null; },

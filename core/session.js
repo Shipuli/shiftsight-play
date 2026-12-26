@@ -118,7 +118,7 @@
       const before = session.library();
       const ids = g.mode.adds ? [q.id] : item.carId ? [item.carId] : before.idsFor(item.car.key);
       const carId = ids.find(id => before.car(id)) || null;
-      const had = carId && { state: before.state(carId), complete: before.complete(carId), filled: before.parts(carId).filter(p => p.filled).map(p => p.id) };
+      const had = carId && { state: before.state(carId), complete: before.complete(carId), typed: before.typed(carId), filled: before.parts(carId).filter(p => p.filled).map(p => p.id) };
       const result = g.answer(answer);
       g.state.items[q.id].at = ++s.seq;
       if (g.mode.answerType === 'photo') for (const id of q.options) if (before.car(id)) s.shown[id] = 1;
@@ -128,6 +128,7 @@
         result.had = had.state;
         const after = session.library();
         if (g.mode.adds && had.state !== 'in' && result.correct) { result.joined = true; s.joined[carId] = s.seq; }
+        if (!had.typed && after.typed(carId)) result.fromMemory = true;
         if (!g.mode.adds && result.correct) {
           const part = g.mode.fills(item);
           if (!had.filled.includes(part)) result.filled = part;
