@@ -7,6 +7,8 @@
   const packs = new Map(), waiting = new Set();
   const index = () => root.IMG_INDEX || {};
   const packOf = (id, v) => { const e = index()[id]; return e && (v === 's' ? e.s : v === 'g' ? e.g : e.a); };
+  // On the page, or in a view being made ready for it.
+  const wanted = img => img.isConnected || img.closest('[data-draft]');
   const tries = new Map();
   const frame = img => img.classList.contains('piece') ? null : img.closest('.car, .photo');
   function load(name) {
@@ -22,7 +24,7 @@
       tries.set(name, n);
       setTimeout(() => {
         packs.delete(name);
-        for (const img of [...waiting]) img.isConnected ? fill(img) : waiting.delete(img);
+        for (const img of [...waiting]) wanted(img) ? fill(img) : waiting.delete(img);
       }, Math.min(1000 * 2 ** (n - 1), 15000));
     };
     document.head.append(script);
@@ -42,7 +44,7 @@
   }
   root.IMG_PACK = (name, items) => {
     packs.set(name, items);
-    for (const img of [...waiting]) img.isConnected ? fill(img) : waiting.delete(img);
+    for (const img of [...waiting]) wanted(img) ? fill(img) : waiting.delete(img);
   };
   const scan = node => {
     if (node.nodeType !== 1) return;
@@ -81,8 +83,19 @@
     } catch { /* the patched version still shows */ }
     car.classList.add('is-clean');
   }
+  // Fills a view that is not on the page yet, so all its cars can appear at once. Waits no longer than ms.
+  function ready(draft, ms) {
+    draft.dataset.draft = '';
+    const all = [...draft.querySelectorAll('img[data-img]')].map(img => {
+      img.decoding = 'sync';
+      fill(img);
+      return (img.src ? Promise.resolve() : new Promise(done => img.addEventListener('load', done, { once: true }))).then(() => img.decode())
+        .then(() => frame(img)?.classList.remove('is-loading', 'has-arrived')).catch(() => {});
+    });
+    return Promise.race([Promise.all(all), new Promise(done => setTimeout(done, ms))]);
+  }
   Shift.images = {
-    fill, flatten,
+    fill, flatten, ready,
     // Fetches ahead, so the next question's car is there when it is asked.
     preload: (id, v) => { const name = packOf(id, v); if (name) load(name); }
   };

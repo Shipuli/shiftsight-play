@@ -462,8 +462,12 @@
     $('[data-primary]', game).focus({ preventScroll: true });
   }
   // Pages are drawn from a name and arguments, so Back and redraws are simple.
+  let drawing = 0;
   function paint(top, scroll = 0) {
+    drawing++;
     layer.innerHTML = `<div class="layer-scroll layer-${top.name}">${Shift.pages[top.name](app, ...(top.args || []))}</div>`;
+    // A new car turns to colour the first time the library shows it, not each time the page is drawn.
+    if (top.name === 'yours' || top.name === 'group') app.newCars = new Set();
     layer.hidden = false;
     game.inert = true;
     layer.setAttribute('role', 'dialog');
@@ -477,6 +481,18 @@
     ($('[data-focus]', layer) || $('.page-bar button', layer))?.focus({ preventScroll: true });
   }
   const redraw = () => paint(nav.at(-1), $('.layer-scroll', layer).scrollTop);
+  // The library with another choice: the button answers at once, the cars change together when their pictures are there.
+  async function refilter(attr, value) {
+    const turn = ++drawing, top = nav.at(-1), old = $('.layer-scroll', layer), draft = document.createElement('div');
+    for (const b of $$(`[data-${attr}]`, layer)) b.setAttribute('aria-pressed', b.dataset[attr] === value);
+    draft.innerHTML = Shift.pages[top.name](app, ...(top.args || []));
+    await Shift.images.ready(draft, 400);
+    if (turn !== drawing || nav.at(-1) !== top || !old.isConnected) return;
+    const y = old.scrollTop, held = old.contains(document.activeElement) && document.activeElement.dataset[attr];
+    old.replaceChildren(...draft.childNodes);
+    old.scrollTop = y;
+    if (held) $(`[data-${attr}="${value}"]`, old)?.focus({ preventScroll: true });
+  }
   const show = (name_, ...args) => go({ name: name_, args });
   app.backLabel = () => ({ home: 'Menu', round: 'Round', end: 'Results', yours: 'Library', group: 'Library', stats: 'Stats', library: 'All models' })[nav.at(-2)?.name] || 'Back';
   Shift.backLabel = app.backLabel;
@@ -552,8 +568,8 @@
     credits: () => show('credits'),
     library: () => openLibrary(),
     models: () => { app.library = freshLibrary(); show('library'); },
-    'lib-filter': el => { app.lib.filter = el.dataset.filter; const top = nav.at(-1); if (top.name === 'group') top.args = [top.args[0], 1]; redraw(); $(`[data-filter="${app.lib.filter}"]`, layer)?.focus({ preventScroll: true }); },
-    'lib-by': el => { app.lib.by = el.dataset.by; redraw(); $(`[data-by="${app.lib.by}"]`, layer)?.focus({ preventScroll: true }); },
+    'lib-filter': el => { app.lib.filter = el.dataset.filter; const top = nav.at(-1); if (top.name === 'group') top.args = [top.args[0], 1]; refilter('filter', app.lib.filter); },
+    'lib-by': el => { app.lib.by = el.dataset.by; refilter('by', app.lib.by); },
     'lib-group': el => show('group', el.dataset.group, 1),
     'lib-page': el => { const top = nav.at(-1); top.args = [top.args[0], Number(el.dataset.page)]; paint(top, 0); },
     car: el => openCar(el.dataset.id),
@@ -636,7 +652,12 @@
     if (what === 'find') {
       app.lib.query = e.target.value;
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => { const list = $('#lib-list'); if (list) list.innerHTML = Shift.pages.list(app); }, 140);
+      searchTimer = setTimeout(async () => {
+        const turn = ++drawing, draft = document.createElement('div');
+        draft.innerHTML = Shift.pages.list(app);
+        await Shift.images.ready(draft, 400);
+        if (turn === drawing) $('#lib-list')?.replaceChildren(...draft.childNodes);
+      }, 140);
     }
     if (what === 'lib-query') {
       app.library.query = e.target.value;
