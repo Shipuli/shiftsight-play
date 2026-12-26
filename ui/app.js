@@ -288,10 +288,8 @@
       ${slot}`;
 
     const last = g.current.position + 1 === g.current.slots.length;
-    const returns = result.returns === 'this round' ? 'It comes back later in this round.' : result.returns && 'It comes back in a later round.';
-    const note = [result.ended && `That ends a run of ${result.ended}.`, waits && chosen && !result.ended && 'Met, not in your library yet.',
-      waits ? result.returns && 'It comes back later: another chance to add it.' : returns,
-      result.partial && !result.ended && 'You had the maker.', result.stepUp && `Next time: ${result.stepUp.toLowerCase()}.`].filter(Boolean).join(' ');
+    // One short line at most: how to tell and the pick are what matters here.
+    const note = result.partial ? 'You had the maker.' : '';
     $('.dock', play).innerHTML = `${note ? `<p class="dock__note">${esc(note)}</p>` : ''}
       ${key('next', last ? 'See what changed' : 'Next', { hint: 'Enter', kind: 'key--go', attrs: 'data-primary' })}`;
     $('.hints', play).innerHTML = hintsHTML([['Enter', 'Next'], ...(picked?.swap ? [['Space', 'Hold to see your pick']] : []), ['C', 'Car page'], ['M', 'Menu']]);

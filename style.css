@@ -75,11 +75,11 @@ img{display:block;max-width:100%}
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-bottom:1px}
 .head--quiet .head__main{opacity:0}
 @media (max-width:767px){ .head--long .head__main{font-size:24px;line-height:28px} }
-.verdict{display:flex;align-items:center;gap:10px;min-height:34px;white-space:nowrap;overflow:hidden}
+.verdict{display:flex;align-items:baseline;gap:10px;min-height:34px;white-space:nowrap;overflow:hidden}
 .verdict .mark{width:32px;height:32px} .verdict .mark .icon{width:22px;height:22px} .verdict .mark--partial .icon{width:32px;height:32px}
 .verdict .mark--wrong{border-radius:8px}
-.verdict__word{font:600 25px/30px var(--display)}
-.verdict__lead{font:500 15px/20px var(--text);color:var(--ink-2);align-self:flex-end;padding-bottom:5px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.verdict__word{font:600 25px/34px var(--display)} .verdict>:not(.verdict__word,.verdict__lead){align-self:center}
+.verdict__lead{font:500 15px/20px var(--text);color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;min-width:0}
 .head--right .verdict__word,.head--partial .verdict__word{color:var(--right)} .head--wrong .verdict__word{color:var(--wrong)}
 .head__main .engine{font-size:.82em;display:block;line-height:1.2} .engine .num{font-weight:600} .engine .unit{color:inherit;font-size:max(13px,.6em)}
 
@@ -372,7 +372,7 @@ button.side:active:not(:disabled){transform:translateY(2px)}
   .tell__text{font-size:15px;line-height:18px;margin-top:0} .tell--long .tell__text{font-size:14px;line-height:18px}
   .pick{min-height:56px;gap:8px} .pick__media{width:76px} .pick__name{font-size:15px;line-height:19px}
   .dock__note{font-size:13px;line-height:18px}
-  .verdict{min-height:30px} .verdict .mark{width:28px;height:28px} .verdict .mark .icon{width:19px;height:19px} .verdict .mark--partial .icon{width:28px;height:28px} .verdict__word{font-size:22px;line-height:26px}
+  .verdict{min-height:30px} .verdict .mark{width:28px;height:28px} .verdict .mark .icon{width:19px;height:19px} .verdict .mark--partial .icon{width:28px;height:28px} .verdict__word{font-size:22px;line-height:30px}
 }
 
 /* ---------- wide ---------- */
