@@ -8,6 +8,9 @@
   });
   const closeness = (a, b) => (a.group === b.group ? 8 : 0) + (a.make === b.make ? 5 : 0) + (a.type === b.type ? 4 : 0) +
     (Math.abs(a.start - b.start) <= 4 ? 1 : 0);
+  // A classic among modern cars would give itself away, so wrong answers come from its own era when there are enough.
+  const classic = c => c.start < 2000 && (c.end || 9999) < 2014;
+  const sameEra = (car, others) => { const near = others.filter(o => classic(o) === classic(car)); return near.length >= 12 ? near : others; };
   let turn = 0;
   const cars = Shift.cars = {
     collection: { id: 'cars', noun: ['car', 'cars'], can: 'you can name' },
@@ -35,7 +38,7 @@
     id: 'challenge', adds: true, name: 'Challenge', description: 'See a photo and pick the car from four names.',
     levels: ['Mixed', 'Same body type', 'Near twins'],
     distractors(car, level, { items, shuffled }) {
-      const others = shuffled(items.filter(o => o.id !== car.id && !(o.make === car.make && o.model === car.model) && !Shift.sharesPhoto(car, o)));
+      const others = sameEra(car, shuffled(items.filter(o => o.id !== car.id && !(o.make === car.make && o.model === car.model) && !Shift.sharesPhoto(car, o))));
       if (level === 0) {
         const seen = new Set([car.type]);
         return [...others.filter(o => !seen.has(o.type) && seen.add(o.type)), ...others.filter(o => o.type !== car.type)].map(o => o.id);

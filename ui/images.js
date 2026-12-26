@@ -13,7 +13,8 @@
     if (packs.has(name)) return;
     packs.set(name, null);
     const script = document.createElement('script');
-    script.src = `data/img/${name}.js`;
+    // The version keeps a browser from pairing an old cached pack with a new index.
+    script.src = `data/img/${name}.js` + (root.IMG_VERSION && !root.claude ? '?v=' + root.IMG_VERSION : '');
     // A lost connection: try again, slower each time, for as long as something on the page waits for it.
     script.onerror = () => {
       script.remove();
