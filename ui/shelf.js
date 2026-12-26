@@ -1,4 +1,4 @@
-// Your library: the cars as places to fill. The whole list, one group, one car, and choosing which part to fill.
+// Your library: the cars as places to fill. The whole list, one group, one car.
 (root => {
   const Shift = root.Shift;
   const { esc, num, icon, car, label, credit, key, meter, figure, listRow } = Shift.ui;
@@ -97,30 +97,10 @@
       </div>`;
   }
 
-  function sets(app) {
-    const lib = app.session.library(), mode = Shift.modes.find(m => m.adds);
-    const offered = Shift.offered(mode).filter(x => x.id !== 'all');
-    const row = set => {
-      const n = lib.count(Shift.pool(mode, set.id).map(i => lib.car(i.id)).filter(Boolean));
-      return listRow({ label: set.name, share: n.in / n.total, part: 'model', act: 'part', attrs: `data-set="${esc(set.id)}"`, value: figure(n.in, 'of ' + num(n.total)) });
-    };
-    return `${Shift.pages.head('Play one part')}
-      <div class="page page-sets">${[...new Set(offered.map(x => x.group))].map(g => `<section class="block">${g ? `<h2 class="block__title">${esc(g)}</h2>` : ''}<ul class="rows rows--two">${offered.filter(x => x.group === g).map(row).join('')}</ul></section>`).join('')}</div>`;
-  }
-
-  // One part of the library and the games that have enough of it. Its rounds are kept apart from the normal ones.
-  function part(app, id) {
-    const lib = app.session.library(), set = Shift.setById(id), mode = Shift.modes.find(m => m.adds);
-    const n = lib.count(Shift.pool(mode, id).map(i => lib.car(i.id)).filter(Boolean));
-    return `${Shift.pages.head(set.name)}
-      <div class="page page--part"><section class="part-head"><p>${figure(n.in, `of ${num(n.total)} cars`)}</p>${meter(n.in / n.total)}</section>
-        <ul class="modes">${Shift.modes.filter(m => Shift.offered(m).includes(set)).map(m => Shift.flow.modeTile(app, m, id)).join('')}</ul></div>`;
-  }
-
   function name(app) {
     return `${Shift.pages.head('Your name')}
       <div class="page page--name">${Shift.flow.ask(app, 'name', 'Save')}</div>`;
   }
 
-  Object.assign(Shift.pages, { yours, list, group, car: carPage, sets, part, name });
+  Object.assign(Shift.pages, { yours, list, group, car: carPage, name });
 })(window);

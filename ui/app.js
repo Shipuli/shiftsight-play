@@ -498,12 +498,10 @@
     credit: el => showZoom(`<p class="zoom__text">${el.dataset.credit}</p>`, 'Photo credit'),
     play: () => play(),
     mode: el => {
-      // A game on the menu is played with all cars, whatever part was played last. Parts are played from their own page.
+      // A game on the menu is played with all cars, whatever part was played last.
       app.session.state.set = el.dataset.set || 'all';
       play(el.dataset.mode);
     },
-    part: el => show('part', el.dataset.set),
-    sets: () => show('sets'),
     stats: () => nav.at(-2)?.name === 'stats' ? back() : show('stats'),
     name: () => show('name'),
     pair: el => show('pair', el.dataset.pair),

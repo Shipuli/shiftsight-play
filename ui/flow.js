@@ -112,6 +112,8 @@
       [num(n.complete), n.complete === 1 ? 'car complete' : 'cars complete']];
 
     const mode = Shift.byId(s.mode);
+    // A part that is played to the end gives way to the normal game.
+    if (s.set !== 'everyday' && !session.openRound(mode.id, session.setFor(mode.id))) s.set = 'all';
     const setId = session.setFor(mode.id);
     const set = Shift.setById(setId);
     const waiting = session.openRound(mode.id, setId);
@@ -138,9 +140,6 @@
           <span class="row__value">${figure(r.current.position + 1, 'of ' + r.current.slots.length)}${icon('next')}</span></button></li>`).join('')}</ul></section>` : ''}
         <section class="block block--modes">${group('Add cars', 'Name it and it is yours', Shift.modes.filter(m => m.adds))}
           ${group('Complete your cars', 'Fill in each car’s page', Shift.modes.filter(m => !m.adds))}</section>
-        <section class="block block--set"><h2 class="block__title">Play one part</h2><ul class="rows"><li class="row"><button type="button" class="row__body" data-act="sets">
-          <span class="row__main"><span class="row__label">Pick a maker, body type or decade</span><span class="row__note">Only those cars, the ones you do not have first</span></span>
-          <span class="row__value">${icon('next')}</span></button></li></ul></section>
         <div class="home__foot"><nav class="home__minor" aria-label="More"><button type="button" data-act="stats">Stats</button>
           <button type="button" data-act="name">Change name</button><button type="button" data-act="credits">Sources and credits</button></nav></div>
       </div>`;
