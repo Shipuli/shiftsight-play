@@ -2,7 +2,8 @@
 // state: { v, seed, mode, set, introSeen, seq, modes, know: {car: {part: bool}}, log, mix, won, name }
 (root => {
   const Shift = root.Shift;
-  const ranks = [['Rookie', 0], ['Spotter', 1], ['Scout', 5], ['Specialist', 12], ['Expert', 25], ['Master', 50], ['Champion', 100], ['Legend', 200]];
+  // Rank, and the percent of the whole game it takes (library.progress).
+  const ranks = [['Rookie', 0], ['Spotter', 1], ['Scout', 4], ['Specialist', 10], ['Expert', 20], ['Master', 35], ['Champion', 55], ['Legend', 75]];
   const fresh = seed => ({ v: 2, seed, mode: Shift.modes[0].id, set: 'all', introSeen: false, seq: 0, modes: {}, know: {}, log: [], mix: {}, won: 0, name: '' });
 
   Shift.createSession = (state, seed = Math.floor(Math.random() * 2 ** 31)) => {
@@ -12,7 +13,7 @@
     let games = new Map();
 
     // Kept beside the older parts of a save: when each car joined, cars only shown, the unfinished round of each mode.
-    s.joined ||= {}; s.shown ||= {}; s.waiting ||= {}; s.played ||= {};
+    s.joined ||= {}; s.shown ||= {}; s.waiting ||= {}; s.played ||= {}; s.lately ||= []; s.combo ||= 0; s.bestCombo ||= 0;
     // Named from its photo at least once, in any mode that adds cars.
     const owned = id => Shift.modes.some(m => m.adds && s.modes[m.id]?.items[id]?.right > 0);
     session.library = () => Shift.library(s);
@@ -48,7 +49,7 @@
       const key = id + '|' + setId;
       if (!games.has(key)) {
         const mode = Shift.byId(id);
-        const g = Shift.createRounds({ mode, setId, state: s.modes[id], seed: s.seed + Shift.modes.indexOf(mode) * 7919, have: owned });
+        const g = Shift.createRounds({ mode, setId, state: s.modes[id], seed: s.seed + Shift.modes.indexOf(mode) * 7919, have: owned, lately: s.lately, known: () => Object.keys(s.joined).length });
         s.modes[id] = g.state;
         games.set(key, g);
       }
@@ -122,6 +123,14 @@
           if (!had.complete && after.complete(carId)) result.completed = true;
         }
       }
+      // Right answers in a row, over rounds and games. A run of three or more is worth a word when it ends.
+      if (result.correct) {
+        result.combo = s.combo += 1;
+        if (s.combo > s.bestCombo) { result.record = s.bestCombo >= 3; s.bestCombo = s.combo; }
+      } else {
+        if (s.combo >= 3) result.ended = s.combo;
+        s.combo = 0;
+      }
       if (result.rematchWon) s.won += 1;
       if (Object.keys(result.credit).length) s.know[item.car.key] = { ...s.know[item.car.key], ...result.credit };
       if (result.correct) {
@@ -147,6 +156,7 @@
           maker: session.partCounts().find(p => p.id === 'maker').n
         });
         s.log = s.log.slice(-200);
+        c.unlocked = session.unlocks();
       }
       return next;
     };
@@ -171,10 +181,12 @@
     // How often, fading with how long ago.
     const weight = p => p.n * .5 ** ((s.seq - p.at) / 80);
 
-    session.rank = () => {
-      const hard = Shift.collections().reduce((sum, c) => sum + [...session.statuses(c.id).values()].filter(v => v === 'close').length, 0);
-      const i = ranks.reduce((best, r, n) => hard >= r[1] ? n : best, 0);
-      return { hard, index: i, name: ranks[i][0], ranks, next: ranks[i + 1] || null };
+    // Told apart up close, or typed.
+    session.hard = () => Shift.collections().reduce((sum, c) => sum + [...session.statuses(c.id).values()].filter(v => v === 'close').length, 0);
+    session.rank = (lib = session.library()) => {
+      const percent = lib.progress().share * 100;
+      const i = ranks.reduce((best, r, n) => percent >= r[1] ? n : best, 0);
+      return { percent, index: i, name: ranks[i][0], ranks, next: ranks[i + 1] || null };
     };
 
     session.modeStats = mode => {
@@ -187,39 +199,72 @@
 
     session.partCounts = () => Shift.parts.map(p => ({ ...p, n: Object.values(s.know).filter(k => k[p.id]).length }));
 
-    // Twelve, all for what the player can do. Nothing for showing up.
+    // What is new since it was last told: a higher rank, achievements. Told once, at the end of a round.
+    session.unlocks = () => {
+      const rank = session.rank(), got = session.achievements().filter(a => a.got), told = s.told;
+      s.told = { rank: Math.max(rank.index, told?.rank || 0), got: [...new Set([...(told?.got || []), ...got.map(a => a.name)])] };
+      if (!told) return null;
+      const out = { rank: rank.index > told.rank ? { from: told.rank, to: rank.index } : null,
+        got: got.filter(a => !told.got.includes(a.name)).map(({ name, text }) => ({ name, text })) };
+      return out.rank || out.got.length ? out : null;
+    };
+
+    // All for what the player can do. Nothing for showing up. One line each: group, name, what it takes, have, need.
     session.achievements = () => {
-      const main = Shift.collections()[0];
-      const statuses = session.statuses(main.id);
-      const named = session.named(main.id);
-      const families = new Map();
-      for (const item of main.modes[0].items()) {
-        const f = families.get(item.family) || { total: 0, named: 0 };
-        f.total += 1;
-        if (statuses.has(item.id) && statuses.get(item.id) !== 'missed') f.named += 1;
-        families.set(item.family, f);
-      }
-      const all = [...families.values()];
+      const lib = session.library();
+      const mine = lib.cars.filter(c => lib.state(c.id) === 'in');
+      const n = mine.length;
+      const types = lib.groups('type'), makes = lib.groups('make');
+      const old = mine.filter(c => c.classic);
+      const decades = new Set(lib.cars.map(c => Math.floor(c.start / 10) * 10).filter(d => d >= 1950));
+      const seen = new Set(mine.map(c => Math.floor(c.start / 10) * 10));
+      const full = list => Math.max(0, ...list.filter(g => g.total >= 5).map(g => g.in / g.total)) >= 1 ? 1 : 0;
       const know = Object.values(s.know);
-      const hard = session.rank().hard;
+      const hard = session.hard();
+      const complete = mine.filter(c => lib.complete(c.id)).length;
+      const typed = Shift.modes.filter(m => m.answerType === 'typed').reduce((sum, m) => sum + session.modeStats(m).right, 0);
       const solved = Object.values(s.mix).filter(p => p.solved).length;
-      const noun = main.noun[1];
+      const clean = s.log.filter(r => r.total >= 8 && r.score === r.total).length;
+      const played = Shift.modes.filter(m => m.items().length);
       const list = [
-        ['Recognising', 'First one', 'Get your first answer right.', Math.min(1, know.length), 1],
-        ['Recognising', `Ten ${noun}`, `Ten ${noun} ${main.can}.`, named, 10],
-        ['Recognising', `Hundred ${noun}`, `A hundred ${noun} ${main.can}.`, named, 100],
-        ['Recognising', 'Every kind', 'At least one of every type.', all.filter(f => f.named).length, all.length],
+        ['Your library', 'First one', 'Get your first answer right.', Math.min(1, know.length), 1],
+        ['Your library', 'Ten cars', 'Ten cars in your library.', n, 10],
+        ['Your library', 'Full driveway', 'Fifty cars in your library.', n, 50],
+        ['Your library', 'Hundred cars', 'A hundred cars in your library.', n, 100],
+        ['Your library', 'Multi-storey', 'Two hundred and fifty cars in your library.', n, 250],
+        ['Your library', 'Half a thousand', 'Five hundred cars in your library.', n, 500],
+        ['Your library', 'A thousand cars', 'A thousand cars in your library.', n, 1000],
+        ['Collecting', 'Every kind', 'At least one of every body type.', types.filter(g => g.in).length, types.length],
+        ['Collecting', 'Well travelled', 'Cars from twenty-five makers.', makes.filter(g => g.in).length, 25],
+        ['Collecting', 'Name any badge', 'Cars from sixty makers.', makes.filter(g => g.in).length, 60],
+        ['Collecting', 'Plugged in', 'Twenty-five electric cars.', mine.filter(c => c.car.fuel === 'Electric').length, 25],
+        ['Collecting', 'Family portrait', 'Every car of one maker, of five or more.', full(makes), 1],
+        ['Collecting', 'Whole class', 'Every car of one body type.', full(types), 1],
+        ['Classics', 'First classic', 'One car from before 2000.', old.length, 1],
+        ['Classics', 'Old garage', 'Twenty-five classics in your library.', old.length, 25],
+        ['Classics', 'Concours', 'A hundred classics in your library.', old.length, 100],
+        ['Classics', 'Through the years', 'A car from every decade since the 1950s.', [...decades].filter(d => seen.has(d)).length, decades.size],
+        ['In a row', 'Five in a row', 'Five right answers without a miss.', s.bestCombo, 5],
+        ['In a row', 'Ten in a row', 'Ten right answers without a miss.', s.bestCombo, 10],
+        ['In a row', 'Unbroken', 'Twenty-five right answers without a miss.', s.bestCombo, 25],
+        ['In a row', 'Untouchable', 'Fifty right answers without a miss.', s.bestCombo, 50],
+        ['In a row', 'Clean round', 'Every answer right in a round of eight or more.', clean, 1],
+        ['In a row', 'Spotless', 'Ten clean rounds.', clean, 10],
         ['Up close', 'Near twins', 'Tell one apart from near twins, or type it.', hard, 1],
         ['Up close', 'Sharp eye', 'A hundred told apart up close or typed.', hard, 100],
         ['Up close', 'No more mix-up', 'Sort out fifteen pairs you had confused.', solved, 15],
-        ['Up close', 'Clean round', 'Every answer right in a round of eight or more.', s.log.some(r => r.total >= 8 && r.score === r.total) ? 1 : 0, 1],
+        ['Up close', 'Comeback', 'Get twenty-five right that you had missed.', s.won, 25],
+        ['Up close', 'From memory', 'Type ten names right.', typed, 10],
+        ['Up close', 'Walking catalogue', 'Type a hundred names right.', typed, 100],
+        ['Knowing more', 'All of it', 'Fill in every part of one car’s page.', complete, 1],
+        ['Knowing more', 'Inside and out', 'Twenty-five complete cars.', complete, 25],
+        ['Knowing more', 'The full story', 'Two hundred complete cars.', complete, 200],
         ['Knowing more', 'Under the bonnet', 'Know the engine side of fifty cars.', know.filter(k => k.engine).length, 50],
-        ['Knowing more', 'Inside and out', 'Know maker, model and engine of ten cars.', know.filter(k => k.maker && k.model && k.engine).length, 10],
-        ['Knowing more', 'Won back', 'Get twenty-five right that you had missed.', s.won, 25],
-        ['Knowing more', 'All-rounder', 'Right answers in every mode.', Shift.modes.filter(m => Object.values(s.modes[m.id]?.items || {}).some(r => r.right)).length, Shift.modes.length]
-      ];
+        ['Knowing more', 'All-rounder', 'A right answer in every game.', played.filter(m => Object.values(s.modes[m.id]?.items || {}).some(r => r.right)).length, played.length]
+      ].filter(a => a[4] > 0 && (a[0] !== 'Classics' || lib.cars.some(c => c.classic)));
       return list.map(([group, name, text, have, need]) => ({ group, name, text, have: Math.min(have, need), need, got: need > 0 && have >= need }));
     };
+    if (!s.told) session.unlocks();
     return session;
   };
 
@@ -279,14 +324,18 @@
     const target = { lib50: 50, lib500: 500 }[name];
     if (target) {
       const lib = session.library();
-      const items = s.modes[Shift.modes[0].id].items;
+      // A car is named in the game that asks for it: Challenge, or Classics.
+      const items = car => {
+        const mode = Shift.modes.find(m => m.adds && m.item(car.id));
+        return (s.modes[mode.id] ||= { seed: s.seed, round: 0, items: {}, recent: [], by: {} }).items;
+      };
       const rec = right => ({ seen: 1, right, level: right, due: 3, missed: !right, lastPick: null, close: false, at: ++s.seq });
       const order = [...lib.cars].sort((a, b) => (a.tier || 0) - (b.tier || 0) || Shift.hash(a.id) - Shift.hash(b.id));
       let owned = lib.count().in, met = Math.round(target / 5);
       for (const car of order) {
         if (lib.state(car.id) === 'in') continue;
-        if (owned < target) { items[car.id] = rec(1); s.joined[car.id] = s.seq; owned++; }
-        else if (met > 0 && lib.state(car.id) === 'unseen') { items[car.id] = rec(0); met--; }
+        if (owned < target) { items(car)[car.id] = rec(1); s.joined[car.id] = s.seq; owned++; }
+        else if (met > 0 && lib.state(car.id) === 'unseen') { items(car)[car.id] = rec(0); met--; }
       }
       // Some pages filled in all the way, by the other modes.
       const now = session.library();

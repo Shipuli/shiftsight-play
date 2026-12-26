@@ -13,7 +13,7 @@
   // The cars, and which parts each one's page has: worked out once from the registered modes.
   function book() {
     if (catalogue) return catalogue;
-    const adding = Shift.modes.find(m => m.adds);
+    const adding = Shift.widest(Shift.modes.filter(m => m.adds));
     const cars = adding.items();
     const byId = new Map(cars.map(c => [c.id, c]));
     const byKey = new Map();
@@ -77,6 +77,17 @@
       for (const c of list) { n[lib.state(c.id)]++; if (lib.complete(c.id)) n.complete++; }
       return n;
     };
+    // How much of the whole game is done: every part of every page. Naming all the cars is only a good half of it.
+    lib.progress = () => {
+      let done = 0, total = 0;
+      for (const c of cars) {
+        const parts = has.get(c.id), x = info.get(c.id), mine = !!x?.named;
+        total += parts.size;
+        if (!x) continue;
+        for (const p of parts) if (p === 'name' ? mine : p === 'maker' ? mine || x.filled.has(p) : x.filled.has(p)) done++;
+      }
+      return { done, total, share: total ? done / total : 0 };
+    };
     // by: 'type' or 'make'. Every car is in exactly one group of each.
     lib.groups = by => {
       const out = new Map();
@@ -97,23 +108,6 @@
       let done = 0;
       for (const id of mine) if (info.get(id)?.by.has(modeId)) done++;
       return { done, total: mine.size };
-    };
-    // Four things to go for. The first is always within a round or two when any group is.
-    lib.goals = (lastIds = []) => {
-      const open = [...lib.groups('type'), ...lib.groups('make')].filter(g => g.total >= 3 && g.in < g.total).map(g => ({ ...g, left: g.total - g.in,
-        familiar: g.cars.filter(c => c.wellKnown).length }));
-      const share = (a, b) => b.in / b.total - a.in / a.total || b.familiar - a.familiar || a.left - b.left || a.name.localeCompare(b.name);
-      const near = open.filter(g => g.left <= 12).sort(share);
-      const last = lastIds.map(id => byId.get(id)).filter(Boolean);
-      const touched = by => open.filter(g => g.by === by).map(g => [g, last.filter(c => c[by] === g.name).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1] || share(a[0], b[0])).map(x => x[0]);
-      const picks = [];
-      const add = g => { if (g && picks.length < 4 && !picks.some(p => p.id === g.id)) picks.push(g); };
-      add(near[0]);
-      add(touched('type')[0]);
-      add(touched('make')[0]);
-      add(near[1]);
-      [...open].sort(share).forEach(add);
-      return picks;
     };
     return lib;
   };

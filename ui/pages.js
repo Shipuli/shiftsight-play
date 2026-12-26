@@ -58,12 +58,10 @@
     { id: 'rank', title: '', body({ session }) {
       const rank = session.rank();
       const from = rank.ranks[rank.index][1];
-      const span = rank.next ? rank.next[1] - from : 0;
-      const done = rank.hard - from;
+      const short = x => x < 10 ? (Math.floor(x * 10) / 10).toString() : num(Math.floor(x));
       return `<p class="rank__label">Rank</p><h2 class="rank__name">${rank.name}</h2>
-        <p class="rank__next">${rank.next ? `<b class="num">${num(rank.next[1] - rank.hard)}</b> more answered right among near twins or from memory makes you ${rank.next[0]}.` : 'You hold the top rank.'}</p>
-        ${span && span <= 14 ? `<ol class="rank__steps" aria-label="${done} of ${span} toward ${rank.next[0]}">${Array.from({ length: span }, (_, i) => `<li class="${i < done ? 'is-done' : ''}"></li>`).join('')}</ol>`
-          : span ? meter(done / span, 'ink') : ''}
+        <p class="rank__next"><b class="num">${short(rank.percent)}%</b> of the whole game done. ${rank.next ? `${rank.next[0]} at ${rank.next[1]}%. Every car you name counts, and every page the other games fill in.` : 'You hold the top rank.'}</p>
+        ${rank.next ? meter((rank.percent - from) / (rank.next[1] - from), 'ink') : ''}
         <ol class="ladder" aria-label="Ranks">${rank.ranks.map((r, i) => `<li class="${i < rank.index ? 'is-done' : i === rank.index ? 'is-now' : ''}"><i></i><span>${r[0]}</span></li>`).join('')}</ol>`;
     } },
     { id: 'know', title: 'Your library', body({ session, ids }) {
@@ -81,7 +79,7 @@
       body: ({ session }) => chart(session.state.log, Shift.collections()[0].id) },
     { id: 'garage', title: 'Your cars', body({ session, ids }) {
       const main = Shift.collections()[0];
-      const mode = main.modes[0];
+      const mode = Shift.widest(main.modes);
       const lib = session.library();
       const statusOf = id => ({ in: 'named', met: 'missed' })[lib.state(id)] || 'unmet';
       const groups = new Map();
@@ -130,11 +128,13 @@
         note: `Round ${log.length - list.length + i + 1}${r.set && r.set !== 'all' ? `, ${Shift.setById(r.set).name}` : ''}`, value: figure(r.score, 'of ' + r.total), share: r.score / r.total })).reverse().join('')}</ul>
         ${log.length > 5 && !app.showAll.recent ? button('more', 'Show more rounds', { kind: 'skip', attrs: 'data-block="recent"' }) : ''}`;
     } },
-    { id: 'achievements', title: 'Achievements', aside: ({ session }) => { const list = session.achievements(); return `${list.filter(a => a.got).length} of ${list.length}`; }, body({ session }) {
+    { id: 'achievements', title: 'Achievements', aside: ({ session }) => { const list = session.achievements(); return `${list.filter(a => a.got).length} of ${list.length}`; }, body({ session, app }) {
       const list = session.achievements();
-      const shown = session.state.log.length ? list : list.slice(0, 2);
+      // What is earned, and the nearest one left in each group; the rest on request.
+      const next = g => list.filter(a => a.group === g && !a.got).sort((a, b) => b.have / b.need - a.have / a.need)[0];
+      const shown = app.showAll.achievements ? list : session.state.log.length ? list.filter(a => a.got || a === next(a.group)) : list.slice(0, 2);
       return [...new Set(shown.map(a => a.group))].map(g => `<h3 class="block__sub">${g}</h3><ul class="rows rows-grid">${shown.filter(a => a.group === g).map(a =>
-        listRow({ label: a.name, note: a.text, part: 'ink', share: a.got ? null : a.have / a.need, value: a.got ? mark('right') + '<span class="sr">earned</span>' : figure(a.have, 'of ' + a.need) })).join('')}</ul>`).join('');
+        listRow({ label: a.name, note: a.text, part: 'ink', share: a.got ? null : a.have / a.need, value: a.got ? mark('right') + '<span class="sr">earned</span>' : figure(a.have, 'of ' + num(a.need)) })).join('')}</ul>`).join('') + (shown.length < list.length ? button('more', 'Show all achievements', { kind: 'skip', attrs: 'data-block="achievements"' }) : '');
     } },
     { id: 'card', title: '', show: ({ session }) => session.state.log.length > 0, body: () => key('card', 'Your player card') }
   ];
@@ -143,11 +143,11 @@
     const session = app.session;
     const setId = app.statSet;
     const main = Shift.collections()[0];
-    const ids = setId === 'all' ? null : new Set(Shift.pool(main.modes[0], setId).map(i => i.id));
+    const ids = setId === 'all' ? null : new Set(Shift.pool(Shift.widest(main.modes), setId).map(i => i.id));
     const ctx = { app, session, ids };
     return `${head('Stats')}
       <div class="page page-stats">
-        ${session.state.log.length ? `<label class="field field-inline"><span>Cars</span><select data-change="statset">${setOptions(main.modes[0], setId)}</select></label>` : ''}
+        ${session.state.log.length ? `<label class="field field-inline"><span>Cars</span><select data-change="statset">${setOptions(Shift.widest(main.modes), setId)}</select></label>` : ''}
         ${statBlocks.filter(b => !b.show || b.show(ctx)).map(b => statBlock(b.id, b.title, b.body(ctx), b.aside ? b.aside(ctx) : '')).join('')}
       </div>`;
   }

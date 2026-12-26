@@ -3,9 +3,9 @@
   const Shift = root.Shift;
   const { esc, num, icon, car, label, credit, key, meter, figure, listRow } = Shift.ui;
   const PAGE = 48, FACES = 8, FOUND = 60;
-  const FILTERS = [['all', 'All'], ['in', 'Yours'], ['met', 'To learn'], ['unseen', 'Not seen']];
+  const FILTERS = [['all', 'All'], ['in', 'Yours'], ['met', 'To learn'], ['unseen', 'Not seen'], ['complete', '100%']];
   const done = `<svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor"/><path d="M6 10.3l2.8 2.8L14 7.4" fill="none" stroke="#1D1E20" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const keep = (lib, list, filter) => filter === 'all' ? list : list.filter(c => lib.state(c.id) === filter);
+  const keep = (lib, list, filter) => filter === 'all' ? list : list.filter(c => filter === 'complete' ? lib.complete(c.id) : lib.state(c.id) === filter);
 
   // One car's place. An unseen car has no name, no label and nothing to press.
   function item(app, lib, c) {
@@ -14,8 +14,8 @@
     const mine = state === 'in';
     const turns = mine && app.newCars?.has(c.id);
     const complete = mine && lib.complete(c.id);
-    return `<li class="shelf__item shelf__item--${state}${turns ? ' is-new' : ''}"><button type="button" class="shelf__body" data-act="car" data-id="${esc(c.id)}">
-      <span class="shelf__pic">${turns ? Shift.flow.stack(c) : car(c, { v: mine ? 's' : 'g' })}${complete ? `<span class="shelf__done">${done}<span class="sr">Complete.</span></span>` : ''}${mine ? '' : '<span class="shelf__met" aria-hidden="true">met</span>'}</span>
+    return `<li class="shelf__item shelf__item--${state}${complete ? ' shelf__item--full' : ''}${turns ? ' is-new' : ''}"><button type="button" class="shelf__body" data-act="car" data-id="${esc(c.id)}">
+      <span class="shelf__pic">${turns ? Shift.flow.stack(c) : car(c, { v: mine ? 's' : 'g' })}${complete ? `<span class="shelf__done"><span aria-hidden="true">100%</span><span class="sr">Complete.</span></span>` : ''}${mine ? '' : '<span class="shelf__met" aria-hidden="true">met</span>'}</span>
       <span class="shelf__name">${label(c.make, c.name)}</span>${mine ? '' : '<span class="sr">met, not in your library yet</span>'}</button></li>`;
   }
   const shelf = (app, lib, list, cls = '') => `<ul class="shelf ${cls}">${list.map(c => item(app, lib, c)).join('')}</ul>`;
@@ -37,9 +37,9 @@
     }
     const order = (a, b) => b.in - a.in || b.met - a.met || b.total - a.total || a.name.localeCompare(b.name);
     const groups = lib.groups(f.by === 'make' ? 'make' : 'type').sort(order).filter(g => f.filter === 'all' || g[f.filter]);
-    if (!groups.length) return `<p class="block__note">${f.filter === 'in' ? 'Nothing here yet. Name a car from its photo and it arrives.' : f.filter === 'met' ? 'Nothing waiting. Every car you have met is yours.' : 'You have seen them all.'}</p>`;
+    if (!groups.length) return `<p class="block__note">${f.filter === 'in' ? 'Nothing here yet. Name a car from its photo and it arrives.' : f.filter === 'met' ? 'Nothing waiting. Every car you have met is yours.' : f.filter === 'complete' ? 'No car is at 100% yet. Name it from its photo, then let the other games fill in the rest of its page.' : 'You have seen them all.'}</p>`;
     if (f.by === 'make') return `<ul class="rows rows--two">${groups.map(g => listRow({ label: g.name, share: g.in / g.total, part: 'model', act: 'lib-group', attrs: `data-group="${esc(g.id)}"`,
-      note: f.filter === 'met' ? `${num(g.met)} to learn` : f.filter === 'unseen' ? `${num(g.unseen)} not seen` : '', value: figure(g.in, 'of ' + num(g.total)) })).join('')}</ul>`;
+      note: f.filter === 'met' ? `${num(g.met)} to learn` : f.filter === 'unseen' ? `${num(g.unseen)} not seen` : f.filter === 'complete' ? `${num(g.complete)} at 100%` : '', value: figure(g.in, 'of ' + num(g.total)) })).join('')}</ul>`;
     return `<div class="lib-groups">${groups.map(g => {
       const cars = lib.sort(keep(lib, g.cars, f.filter));
       return `<section class="bay-row"><header class="bay-row__head"><h2 class="bay-row__name">${esc(g.label)}</h2><span class="bay-row__count">${figure(g.in, 'of ' + num(g.total))}</span>${meter(g.in / g.total)}</header>
@@ -82,13 +82,13 @@
     const groups = ['type', 'make'].map(by => lib.groups(by).find(g => g.name === c[by])).filter(Boolean);
     const make = groups.find(g => g.by === 'make');
     const others = lib.sort(make.cars.filter(x => x.id !== id)).slice(0, 8);
-    const hint = complete ? 'Every part of this page is filled in.' : mine && !lib.canComplete(id) ? '' : mine ? 'The other games fill in the rest. A car with every part filled in is marked complete.'
-      : 'Name it from its photo in Challenge or Expert and it joins your library.';
+    const hint = complete ? 'Every part of this page is filled in.' : mine && !lib.canComplete(id) ? 'The game has no engine or other facts for this car yet, so it cannot get the 100% mark.' : mine ? 'The other games fill in the rest. A car with every part filled in gets a gold 100% mark in the library.'
+      : 'Name it from its photo in Challenge, Classics or Expert and it joins your library.';
     return `${Shift.pages.head('Car page')}
       <div class="page page--car">
         <div class="model__photo">${mine ? `<button type="button" class="model__zoom" data-act="zoom" aria-label="Enlarge photo"><span class="bay">${car(c, { alt: c.name })}</span></button>` : `<span class="bay bay--met">${car(c, { v: 'g', alt: `${c.name}, not yet yours` })}</span>`}${credit(c)}</div>
         <div class="model__body"><h2 class="model__name">${label(c.make, c.name)}</h2>
-          <p class="model__state">${mine ? '<span class="chip chip--model">In your library</span>' : '<span class="chip chip--met">Met, not named yet</span>'}<span class="model__open">${complete ? `<span class="model__done">${done}</span>Complete` : !mine || lib.canComplete(id) ? `${figure(filled, 'of ' + parts.length)} filled in` : ''}</span></p>
+          <p class="model__state">${mine ? '<span class="chip chip--model">In your library</span>' : '<span class="chip chip--met">Met, not named yet</span>'}<span class="model__open">${complete ? `<span class="model__done">${done}</span>100% complete` : !mine || lib.canComplete(id) ? `${figure(filled, 'of ' + parts.length)} filled in` : ''}</span></p>
           <dl class="parts">${parts.map(p => `<div class="part part--${colour[p.id]}${p.filled ? ' is-known' : ''}"><dt>${p.label}</dt><dd>${p.filled ? esc(p.value) : 'Still open'}</dd></div>`).join('')}</dl>
           ${hint ? `<p class="model__hint">${hint}</p>` : ''}
           ${c.cue ? `<h3 class="block__title">How to spot it</h3><p class="model__cue">${esc(c.cue)}</p>` : ''}</div>

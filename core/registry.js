@@ -40,6 +40,9 @@
   };
   Shift.byId = id => Shift.modes.find(m => m.id === id);
 
+  // Of some modes, the one with the most items: it knows every car the others know a part of.
+  Shift.widest = modes => modes.reduce((a, b) => b.items().length > a.items().length ? b : a);
+
   // Collections are what the player gets to know. Modes with the same collection id share one.
   Shift.collections = () => {
     const out = new Map();

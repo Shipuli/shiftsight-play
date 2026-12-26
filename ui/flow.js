@@ -85,7 +85,7 @@
     const current = session.openRound(m.id, setId);
     let done, total, words;
     if (!whole) words = many(Shift.pool(m, setId).length, m.adds ? 'car' : 'question');
-    else if (m.adds) { done = session.modeStats(m).named; total = lib.total; words = `${num(done)} of ${num(total)} named`; }
+    else if (m.adds) { done = session.modeStats(m).named; total = m.items().length; words = `${num(done)} of ${num(total)} named`; }
     else { ({ done, total } = lib.pages(m.id)); words = `${num(done)} of ${many(total, 'page')} filled`; }
     return `<li><button type="button" class="mode mode--${partOf(m)}${current ? ' is-waiting' : ''}" data-act="mode" data-mode="${esc(m.id)}" data-set="${esc(setId)}">
         <span class="mode__name"><i class="mode__dot"></i>${esc(m.name)}</span><span class="mode__about">${esc(m.description)}</span>
@@ -138,7 +138,7 @@
         ${others.length ? `<section class="block block--open"><h2 class="block__title">Unfinished rounds</h2><ul class="rows">${others.map(r => `<li class="row"><button type="button" class="row__body" data-act="mode" data-mode="${esc(r.mode.id)}" data-set="${esc(r.setId)}">
           <span class="row__main"><span class="row__label">${esc(r.mode.name)}, ${esc(Shift.setById(r.setId).name)}</span></span>
           <span class="row__value">${figure(r.current.position + 1, 'of ' + r.current.slots.length)}${icon('next')}</span></button></li>`).join('')}</ul></section>` : ''}
-        <section class="block block--modes">${group('Add cars', 'Name it and it is yours', Shift.modes.filter(m => m.adds))}
+        <section class="block block--modes">${group('Add cars', 'Name it and it is yours', Shift.modes.filter(m => m.adds && m.items().length))}
           ${group('Complete your cars', 'Fill in each car’s page', Shift.modes.filter(m => !m.adds))}</section>
         <div class="home__foot"><nav class="home__minor" aria-label="More"><button type="button" data-act="stats">Stats</button>
           <button type="button" data-act="name">Change name</button><button type="button" data-act="credits">Sources and credits</button></nav></div>
@@ -186,15 +186,17 @@
     const filled = g.current.answers.filter(a => a.filled).length;
     const completed = g.current.answers.filter(a => a.completed).length;
     const count = mode.adds ? joined.length : filled;
+    // The longest run that went through this round.
+    const run = Math.max(0, ...g.current.answers.map(a => a.combo || 0));
     let head, sub;
     if (mode.adds) {
       head = count ? `${count === 1 ? 'car' : 'cars'} joined your library` : 'No new cars this time';
       const rest = met ? `${met === 1 ? 'One is' : `${num(met)} are`} met and ${met === 1 ? 'stays' : 'stay'} grey until you name ${met === 1 ? 'it' : 'them'}.` : '';
       const had = list.length - joined.length - met;
-      sub = [`${right} of ${asked} right.`, count || !met ? '' : 'You have seen them now, and they come back.', rest, had ? `${had === list.length ? 'All' : num(had)} ${had === 1 ? 'was' : 'were'} already yours.` : ''].filter(Boolean).join(' ');
+      sub = [`${right} of ${asked} right${run >= 3 ? `, ${run} in a row` : ''}.`, count || !met ? '' : 'You have seen them now, and they come back.', rest, had ? `${had === list.length ? 'All' : num(had)} ${had === 1 ? 'was' : 'were'} already yours.` : ''].filter(Boolean).join(' ');
     } else {
       head = count ? `${count === 1 ? 'page' : 'pages'} filled in` : 'No new pages this time';
-      sub = [`${right} of ${asked} right.`, completed ? `${many(completed, 'car')} complete.` : '', !count && right ? 'Those were already filled in.' : ''].filter(Boolean).join(' ');
+      sub = [`${right} of ${asked} right${run >= 3 ? `, ${run} in a row` : ''}.`, completed ? `${many(completed, 'car')} complete.` : '', !count && right ? 'Those were already filled in.' : ''].filter(Boolean).join(' ');
     }
 
     // The whole library, and the two groups this round moved most.
@@ -260,5 +262,22 @@
     finishing = null;
   }
 
-  Shift.flow = { modeTile, intro, ask, startLineup, home, end, join, finish, stack };
+  /* ---------- a new rank, new achievements ---------- */
+  // Shown over the finished round, once. The old rank gives way to the new one while its key goes down and lights up.
+  function moment(app, { rank, got }, live) {
+    const now = app.session.rank(), names = now.ranks.map(r => r[0]);
+    const next = rank && now.ranks[rank.to + 1];
+    const shown = got.slice(0, rank ? 4 : 6), more = got.length - shown.length;
+    return `<div class="moment${live ? ' is-live' : ''}" role="dialog" aria-modal="true" aria-label="${rank ? `New rank: ${names[rank.to]}` : 'New achievements'}">
+      <div class="moment__in">${rank ? `<section class="moment__rank"><p class="moment__over">New rank</p>
+          <div class="moment__names"><span class="moment__was" aria-hidden="true">${names[rank.from]}</span><h2 class="moment__now">${names[rank.to]}</h2></div>
+          <ol class="moment__keys" aria-hidden="true">${names.map((_, i) => `<li class="${i > rank.from && i <= rank.to ? 'is-new' : i <= rank.from ? 'is-had' : ''}" style="--i:${i}">${i + 1}</li>`).join('')}</ol>
+          <p class="moment__next">${next ? `${next[0]} at ${next[1]}% of the whole game.` : 'The top. There is nothing above this.'}</p></section>` : ''}
+        ${shown.length ? `<section class="moment__got${shown.length > 3 ? ' moment__got--many' : ''}" style="--at:${rank ? 1500 : 250}ms"><p class="moment__over">${got.length === 1 ? 'Achievement' : `${num(got.length)} achievements`}</p>
+          ${shown.map((a, i) => `<div class="award" style="--i:${i}"><span class="award__key">${icon('check')}</span><span><h3 class="award__name">${esc(a.name)}</h3><p class="award__text">${esc(a.text)}</p></span></div>`).join('')}
+          ${more ? `<p class="moment__more">And ${num(more)} more, in your stats.</p>` : ''}</section>` : ''}</div>
+      <div class="moment__dock">${key('moment', 'Continue', { hint: 'Enter', kind: 'key--go', attrs: 'data-primary' })}</div></div>`;
+  }
+
+  Shift.flow = { moment, modeTile, intro, ask, startLineup, home, end, join, finish, stack };
 })(window);

@@ -27,15 +27,16 @@
   }
 
   /* ---------- shared pieces of the play screen ---------- */
-  let openedAt = 0, answeredAt = 0, endedAt = 0, revealTimer = 0;
+  let openedAt = 0, answeredAt = 0, endedAt = 0, revealTimer = 0, closeMoment = null;
   const current = () => app.session.game();
   const redeemed = (answers, i) => answers[i] && !answers[i].correct && answers.slice(i + 1).some(a => a?.correct && a.id === answers[i].id);
   // One step per question; the state is carried by shape as well as colour.
   function trackHTML(g) {
     const words = { right: 'right', wrong: 'wrong', partial: 'right maker', now: 'current', ahead: 'to come' };
+    const run = app.session.state.combo;
     const steps = g.pips().map((p, i) => redeemed(g.current.answers, i) ? 'right' : g.current.answers[i]?.partial ? 'partial' : p);
     return `<div class="track"><ol class="track__steps" aria-label="Question ${g.current.position + 1} of ${steps.length}">${steps.map((s, i) =>
-      `<li class="step step--${s}" aria-label="${i + 1}: ${words[s]}"></li>`).join('')}</ol><span class="track__count">${figure(g.current.position + 1, 'of ' + steps.length)}</span></div>`;
+      `<li class="step step--${s}" aria-label="${i + 1}: ${words[s]}"></li>`).join('')}</ol>${run >= 3 && !g.answered() ? `<span class="track__run" aria-label="${run} right in a row">×${run}</span>` : ''}<span class="track__count">${figure(g.current.position + 1, 'of ' + steps.length)}</span></div>`;
   }
   function barHTML(g, { title = '', track = true } = {}) {
     const set = Shift.setById(g.setId);
@@ -188,6 +189,14 @@
       ${swap ? `<span class="pick__swap">${icon('swap')}<span>Compare</span></span>` : ''}</${tag}>`;
   }
 
+  // A run of right answers, from the third on. Every fifth is a bigger moment.
+  const milestone = n => n >= 5 && n % 5 === 0;
+  const comboHTML = r => r.combo >= 3 ? `<span class="combo${milestone(r.combo) ? ' combo--mile' : ''}${r.record && r.combo >= 5 ? ' combo--best' : ''}"><b class="num">${r.combo}</b>${r.record && r.combo >= 5 ? 'your best run' : 'in a row'}</span>` : '';
+  function lightRun(n) {
+    const at = current().current.position;
+    $$('.step', game).slice(Math.max(0, at - n + 1), at + 1).forEach((el, i) => { el.style.setProperty('--i', i); el.classList.add('is-run'); });
+  }
+
   function showAnswer(result, live) {
     const g = current();
     const mode = g.mode;
@@ -200,6 +209,7 @@
     answeredAt = performance.now();
     $('.track', game).outerHTML = trackHTML(g);
     if (live) $$('.step', game)[g.current.position]?.classList.add('is-new');
+    if (live && milestone(result.combo)) lightRun(result.combo);
     play.classList.remove('play--ask', 'is-entering');
     play.classList.add('play--after', 'play--' + kind);
     play.classList.toggle('is-live', live);
@@ -208,8 +218,8 @@
     const lead = kind === 'right' ? '' : teach.lead || 'It is the';
     const make = duo ? mode.option(result.answer)?.photo?.make : makeOf(item, teach.photo);
     const head = $('.head', play);
-    head.className = `head head--${kind}`;
-    head.innerHTML = `<p class="verdict">${mark(kind)}<span class="verdict__word">${words[kind]}</span>${lead ? `<span class="verdict__lead">${esc(lead)}</span>` : ''}</p>
+    head.className = `head head--${kind}${`${make || ''} ${teach.title}`.length > 21 ? ' head--long' : ''}`;
+    head.innerHTML = `<p class="verdict">${mark(kind)}<span class="verdict__word">${words[kind]}</span>${lead ? `<span class="verdict__lead">${esc(lead)}</span>` : ''}${comboHTML(result)}</p>
       <h1 class="head__main">${label(make, teach.title)}</h1>`;
 
     // What the player chose, if it can be shown.
@@ -272,10 +282,10 @@
       ${slot}`;
 
     const last = g.current.position + 1 === g.current.slots.length;
-    const returns = result.returns === 'this round' ? 'It comes back later in this round.' : result.returns && 'It comes back next round.';
-    const note = [waits && chosen && 'Met, not in your library yet.',
+    const returns = result.returns === 'this round' ? 'It comes back later in this round.' : result.returns && 'It comes back in a later round.';
+    const note = [result.ended && `That ends a run of ${result.ended}.`, waits && chosen && !result.ended && 'Met, not in your library yet.',
       waits ? result.returns && 'It comes back later: another chance to add it.' : returns,
-      result.partial && 'You had the maker.', result.stepUp && `Next time: ${result.stepUp.toLowerCase()}.`].filter(Boolean).join(' ');
+      result.partial && !result.ended && 'You had the maker.', result.stepUp && `Next time: ${result.stepUp.toLowerCase()}.`].filter(Boolean).join(' ');
     $('.dock', play).innerHTML = `${note ? `<p class="dock__note">${esc(note)}</p>` : ''}
       ${key('next', last ? 'See what changed' : 'Next', { hint: 'Enter', kind: 'key--go', attrs: 'data-primary' })}`;
     $('.hints', play).innerHTML = hintsHTML([['Enter', 'Next'], ...(picked?.swap ? [['Space', 'Hold to see your pick']] : []), ['C', 'Car page'], ['M', 'Menu']]);
@@ -313,8 +323,31 @@
     const score = entry.g.current.answers.filter(a => a.correct).length;
     say(`Round done. ${score} of ${entry.g.current.answers.length} right. ${$('.result', game).textContent.trim()}`);
     $('[data-primary]', game).focus({ preventScroll: true });
-    if (live) Shift.flow.join(game);
+    const news = entry.g.current.unlocked;
+    if (!news || entry.told) return live && Shift.flow.join(game), look();
+    // What was unlocked comes first; the result waits under it.
+    entry.told = true;
+    entry.g.current.unlocked = null;
+    save();
+    const rest = [...game.children];
+    game.insertAdjacentHTML('afterbegin', Shift.flow.moment(app, news, live));
+    rest.forEach(el => { el.inert = true; });
+    const box = $('.moment', game);
+    say([news.rank && `New rank: ${app.session.rank().ranks[news.rank.to][0]}.`, ...news.got.map(a => `Achievement: ${a.name}.`)].filter(Boolean).join(' '));
+    $('[data-primary]', box).focus({ preventScroll: true });
+    closeMoment = () => {
+      closeMoment = null;
+      rest.forEach(el => { el.inert = false; });
+      box.classList.add('is-gone');
+      setTimeout(() => box.remove(), reduced.matches ? 0 : 180);
+      endedAt = performance.now();
+      $('.dock [data-primary]', game)?.focus({ preventScroll: true });
+      if (live) Shift.flow.join(game);
+      look();
+    };
+    function look() {
     preloadNext({ mode: entry.g.mode, current: { slots: entry.g.next().slots, position: -1 } });
+    }
   }
 
   /* ---------- starting and resuming rounds ---------- */
@@ -323,11 +356,8 @@
     const s = app.session.state;
     let g = app.session.game();
     if (!g.current || g.current.done || g.stale()) {
-      // Everyday cars are where a player starts. Once they are all in, the whole library is next.
-      if (s.set === 'everyday') {
-        const lib = app.session.library();
-        if (Shift.pool(g.mode, 'everyday').every(i => lib.state(i.id) === 'in')) s.set = 'all';
-      }
+      // Everyday cars are the first round only: after it the whole game opens, familiar cars first.
+      if (s.set === 'everyday' && s.log.length) s.set = 'all';
       g = app.session.start();
     }
     app.session.opened(g);
@@ -409,6 +439,7 @@
   function draw(base) {
     clearTimeout(revealTimer);
     Shift.flow.finish();
+    closeMoment = null;
     drawn = base;
     if (base.name === 'round') return open(!base.seen && (base.seen = true));
     if (base.name === 'end') return drawEnd(base);
@@ -494,7 +525,8 @@
     who: () => { $('.intro', game).classList.add('is-asking'); $('.ask__name', game).focus({ preventScroll: true }); },
     idk: () => { if (performance.now() - openedAt > 200) answer(null); },
     next, again, back, unzoom, zoom,
-    menu: () => { if (performance.now() - endedAt < 400 && nav.at(-1).name === 'end') return; home(); },
+    moment: () => { if (performance.now() - endedAt > 400) closeMoment?.(); },
+    menu: () => { if (closeMoment) return closeMoment(); if (performance.now() - endedAt < 400 && nav.at(-1).name === 'end') return; home(); },
     credit: el => showZoom(`<p class="zoom__text">${el.dataset.credit}</p>`, 'Photo credit'),
     play: () => play(),
     mode: el => {
@@ -621,7 +653,7 @@
     if (e.key === 'Escape') {
       if (!zoomBox.hidden) return unzoom();
       if (!layer.hidden) return back();
-      return;
+      return closeMoment?.();
     }
     if (e.target.matches('input, select, textarea')) return;
     if (e.repeat && (e.key === 'Enter' || e.key === ' ')) return e.preventDefault();
