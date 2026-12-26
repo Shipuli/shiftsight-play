@@ -86,6 +86,7 @@
     let done, total, words;
     if (!whole) words = many(Shift.pool(m, setId).length, m.adds ? 'car' : 'question');
     else if (m.adds) { done = session.modeStats(m).named; total = m.items().length; words = `${num(done)} of ${num(total)} named`; }
+    else if (m.counts === 'answers') { const x = session.modeStats(m); done = x.named; total = x.total; words = `${num(done)} of ${num(total)} known`; }
     else { ({ done, total } = lib.pages(m.id)); words = `${num(done)} of ${many(total, 'page')} filled`; }
     return `<li><button type="button" class="mode mode--${partOf(m)}${current ? ' is-waiting' : ''}" data-act="mode" data-mode="${esc(m.id)}" data-set="${esc(setId)}">
         <span class="mode__name"><i class="mode__dot"></i>${esc(m.name)}</span><span class="mode__about">${esc(m.description)}</span>
@@ -185,7 +186,9 @@
     const met = list.filter(x => x.car && lib.state(x.car.id) !== 'in').length;
     const filled = g.current.answers.filter(a => a.filled).length;
     const completed = g.current.answers.filter(a => a.completed).length;
-    const count = mode.adds ? joined.length : filled;
+    // In a game that is not about pages: what the player knows now and did not when the round began.
+    const learned = mode.counts === 'answers' ? list.filter(x => x.right && g.current.before?.[x.id] !== 'named' && g.current.before?.[x.id] !== 'close').length : 0;
+    const count = mode.adds ? joined.length : learned || filled;
     // The longest run that went through this round.
     const run = Math.max(0, ...g.current.answers.map(a => a.combo || 0));
     let head, sub;
@@ -195,8 +198,9 @@
       const had = list.length - joined.length - met;
       sub = [`${right} of ${asked} right${run >= 3 ? `, ${run} in a row` : ''}.`, count || !met ? '' : 'You have seen them now, and they come back.', rest, had ? `${had === list.length ? 'All' : num(had)} ${had === 1 ? 'was' : 'were'} already yours.` : ''].filter(Boolean).join(' ');
     } else {
-      head = count ? `${count === 1 ? 'page' : 'pages'} filled in` : 'No new pages this time';
-      sub = [`${right} of ${asked} right${run >= 3 ? `, ${run} in a row` : ''}.`, completed ? `${many(completed, 'car')} complete.` : '', !count && right ? 'Those were already filled in.' : ''].filter(Boolean).join(' ');
+      if (mode.counts === 'answers') head = learned ? `new ${learned === 1 ? 'answer' : 'answers'} you know` : 'No new answers this time';
+      else head = count ? `${count === 1 ? 'page' : 'pages'} filled in` : 'No new pages this time';
+      sub = [`${right} of ${asked} right${run >= 3 ? `, ${run} in a row` : ''}.`, mode.counts === 'answers' && filled ? `${many(filled, 'page')} filled in on the way.` : '', completed ? `${many(completed, 'car')} complete.` : '', !count && right ? 'Those were already filled in.' : ''].filter(Boolean).join(' ');
     }
 
     // The whole library, and the two groups this round moved most.

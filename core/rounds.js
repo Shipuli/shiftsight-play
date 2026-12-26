@@ -9,6 +9,7 @@
   const gaps = [5, 12, 30];
   const again = { missed: 2, known: 2, rematch: 1 }; // the most repeats of each kind in one round
   const missGaps = [2, 4, 8]; // rounds until a missed car returns, by how many times in a row it was missed
+  const FULL = 600; // right answers in one game after which every question is as hard as it gets (60% of a small game)
   const memory = 120; // names shown lately, so wrong options take turns
 
   // state is the mode's knowledge (shared by all sets); state.by[setId] holds that set's plan and current round.
@@ -46,10 +47,22 @@
     const waiting = id => record(id)?.missed && record(id).due > s.round + 1;
     const dueMisses = ids => ids.filter(id => record(id)?.missed && !waiting(id)).sort((a, b) => record(a).due - record(b).due).slice(0, Math.min(again.missed, size));
 
-    function startLevel() {
-      const rate = n => s.recent.length >= n ? s.recent.slice(-n).filter(Boolean).length / n : 0;
-      return Math.min(top, rate(24) >= .9 ? 2 : rate(12) >= .75 ? 1 : 0);
+    // How hard the player should have it, 0 to 2, growing with what they know: quickly at first, then slowly. What was
+    // got right in this game counts most; cars named elsewhere give a head start of at most halfway. A good run asks
+    // for more at once, and a bad one eases off.
+    const rate = n => s.recent.length >= n ? s.recent.slice(-n).filter(Boolean).length / n : null;
+    function skill() {
+      const full = Math.min(FULL, all.length * .6);
+      const know = Math.max(Object.values(s.items).filter(r => r.right).length, Math.min(got() / 3, full / 4));
+      const grown = Math.min(2, 2 * Math.sqrt(know / full));
+      const run = rate(24) >= .9 ? 2 : rate(12) >= .75 ? 1 : 0;
+      return rate(12) !== null && rate(12) < .5 ? Math.max(0, grown - .75) : Math.max(grown, run);
     }
+    // In between two levels, some questions are of the one and some of the other.
+    const levelFor = rec => {
+      const base = Math.floor(skill() + random());
+      return Math.min(top, !rec ? base : Math.max(rec.level, rec.missed ? base - 1 : base));
+    };
 
     // How far apart two cars are in time. A wrong option from another era would give the answer away.
     const apart = (a, b) => a.car.start && b.car.start ? Math.abs(a.car.start - b.car.start) : 0;
@@ -74,7 +87,7 @@
         candidates = candidates.concat(outside.slice(0, 40));
       }
       if (mode.build) {
-        const built = mode.build(item, level, { candidates, shuffled, mustInclude });
+        const built = mode.build(item, level, { candidates, shuffled, mustInclude, skill: skill() });
         return { answer: built.answer, options: shuffled(built.options) };
       }
       const correct = mode.answerKey(item);
@@ -93,7 +106,7 @@
       for (const key of s.shown || []) uses.set(key, (uses.get(key) || 0) + 1);
       const count = x => uses.get(typeof x === 'object' ? mode.answerKey(x) : x) || 0;
       const inTurn = list => shuffled(list).sort((a, b) => count(a) - count(b));
-      mode.distractors(item, level, { items: candidates, shuffled: inTurn }).some(key => (add(key), picks.length >= want));
+      mode.distractors(item, level, { items: candidates, shuffled: inTurn, skill: skill() }).some(key => (add(key), picks.length >= want));
       if (picks.length < want) shuffled(candidates.map(mode.answerKey)).forEach(add);
       // Nothing from its own time at all: the nearest there is, so there is still a choice.
       if (!picks.length) {
@@ -177,7 +190,7 @@
       const slot = c.slots[c.position];
       const item = mode.item(slot.id);
       const rec = record(slot.id);
-      const level = Math.min(top, rec ? rec.level : startLevel());
+      const level = levelFor(rec);
       const built = typed ? { options: [], answer: null } : optionsFor(item, level, rec?.missed ? rec.lastPick : null);
       s.shown = [...(s.shown || []), ...built.options].slice(-memory);
       c.question = { id: slot.id, kind: slot.kind, level, number: c.position + 1, ...built };

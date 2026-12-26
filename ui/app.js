@@ -91,6 +91,7 @@
     if (done) showAnswer(done, false);
   }
 
+  const sameMaker = (mode, q) => new Set(q.options.map(id => mode.option(id).photo?.make)).size === 1;
   function renderQuestion(animate) {
     const g = current();
     const q = g.question();
@@ -106,8 +107,13 @@
     if (duo) { stage = duoStage(mode, q.options); over = prompt.text || ask.sub || status; }
     else if (prompt.photos) {
       stage = soloStage(prompt.photos[0], { hidden: !prompt.revealed, alt: prompt.caption || '' });
-      over = prompt.caption || [status, q.level === 2 ? 'near twins' : q.level === 1 ? 'all the same body type' : ''].filter(Boolean).join(', ');
+      over = prompt.caption || [status, q.level === 2 ? sameMaker(mode, q) ? `all ${item.make}` : 'near twins' : q.level === 1 ? 'all the same body type' : ''].filter(Boolean).join(', ');
       if (typed || prompt.caption) note = '';
+    } else if (prompt.question) {
+      // The question is the subject. The headline only repeats it for a screen reader.
+      quiet = true;
+      over = prompt.note;
+      stage = `<div class="stage stage--text stage--question"><div class="bay"><div class="subject"><p class="subject__question" aria-hidden="true">${esc(prompt.question)}</p></div></div><div class="under"></div></div>`;
     } else if (cut(item.photo)) {
       stage = soloStage(item.photo, { alt: item.name });
       over = `${prompt.text}, ${item.market} market`;
@@ -128,7 +134,7 @@
     game.className = 'screen screen-question';
     game.innerHTML = `${barHTML(g)}
       <div class="play play--ask ${duo ? 'play--duo' : ''} ${typed ? 'play--typed' : ''} ${animate ? 'is-entering' : ''}">
-        <div class="head head--ask${quiet ? ' head--quiet' : ''}"><p class="head__over">${esc(over)}</p>${typed ? typedHTML(ask.title) : `<h1 class="head__main">${esc(ask.title)}</h1>`}</div>
+        <div class="head head--ask${quiet ? ' head--quiet' : ''}${!quiet && !typed && ask.title.length > 34 ? ' head--sentence' : ''}"><p class="head__over">${esc(over)}</p>${typed ? typedHTML(ask.title) : `<h1 class="head__main">${esc(ask.title)}</h1>`}</div>
         ${stage}
         <div class="lower"><div class="panel"></div><div class="dock">${dock}</div></div>
         <p class="hints">${hintsHTML(typed ? [['Enter', 'Check']] : [[duo ? '1 2' : `1–${q.options.length}`, 'Answer'], ['0', 'I don’t know'], ['Z', 'Enlarge'], ['M', 'Menu, the round waits']])}</p>
@@ -273,11 +279,11 @@
     const waits = mode.adds && kind !== 'right' && state === 'met';
     const slot = result.joined ? joinedHTML(result, live)
       : waits ? chosen || metHTML(result)
-      : kind === 'right' ? result.filled ? filledHTML(result) : carRow(teach, state === 'in' ? 'In your library. Car page' : 'Car page')
+      : !teach.key && kind !== 'wrong' ? '' : kind === 'right' ? result.filled ? filledHTML(result) : carRow(teach, state === 'in' ? 'In your library. Car page' : 'Car page')
       : kind === 'none' ? carRow(teach, 'Car page') : chosen;
     const extra = [teach.cue && teach.fact, teach.meta].filter(Boolean).join('. ');
     $('.panel', play).innerHTML = duo ? slot : `
-      <div class="tell${cue.length > 150 ? ' tell--long' : ''}"><p class="tell__label">${esc(!cue ? extra ? 'About the car' : '' : teach.cue ? teach.note || 'How to tell' : 'About the car')}<button type="button" class="tell__more" data-act="about" data-key="${esc(teach.key)}">Car page${icon('next')}</button></p>
+      <div class="tell${cue.length > 150 ? ' tell--long' : ''}"><p class="tell__label">${esc(!cue ? extra ? 'About the car' : '' : teach.cue ? teach.note || 'How to tell' : 'About the car')}${teach.key ? `<button type="button" class="tell__more" data-act="about" data-key="${esc(teach.key)}">Car page${icon('next')}</button>` : ''}</p>
         ${cue ? `<p class="tell__text">${esc(cue)}</p>` : ''}${extra ? `<p class="tell__extra">${esc(extra)}</p>` : ''}</div>
       ${slot}`;
 

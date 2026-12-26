@@ -237,6 +237,7 @@
       const hard = session.hard();
       const complete = mine.filter(c => lib.complete(c.id)).length;
       const typed = Shift.modes.filter(m => m.answerType === 'typed').reduce((sum, m) => sum + session.modeStats(m).right, 0);
+      const trivia = Object.values(s.modes.trivia?.items || {}).filter(r => r.right).length;
       const solved = Object.values(s.mix).filter(p => p.solved).length;
       const clean = s.log.filter(r => r.total >= 8 && r.score === r.total).length;
       const played = Shift.modes.filter(m => m.items().length);
@@ -274,6 +275,9 @@
         ['Knowing more', 'Inside and out', 'Twenty-five complete cars.', complete, 25],
         ['Knowing more', 'The full story', 'Two hundred complete cars.', complete, 200],
         ['Knowing more', 'Under the bonnet', 'Know the engine side of fifty cars.', know.filter(k => k.engine).length, 50],
+        ['Trivia', 'Did you know', 'Ten trivia questions right.', trivia, 10],
+        ['Trivia', 'Storyteller', 'A hundred trivia questions right.', trivia, 100],
+        ['Trivia', 'Quizmaster', 'Five hundred trivia questions right.', trivia, 500],
         ['Knowing more', 'All-rounder', 'A right answer in every game.', played.filter(m => Object.values(s.modes[m.id]?.items || {}).some(r => r.right)).length, played.length]
       ].filter(a => a[4] > 0 && (a[0] !== 'Classics' || lib.cars.some(c => c.classic)));
       return list.map(([group, name, text, have, need]) => ({ group, name, text, have: Math.min(have, need), need, got: need > 0 && have >= need }));

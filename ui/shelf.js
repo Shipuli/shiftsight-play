@@ -73,6 +73,25 @@
       </div>`;
   }
 
+  // Every fact the game has of a car: filled in once the player got it right, and its story once it has been asked.
+  function specSheet(app, c) {
+    const s = app.session.state, know = s.know[c.car.key] || {}, g = Shift.catalog.forCar(c);
+    const asks = Shift.byId('specs')?.items() || [];
+    const rows = Shift.facts.map(f => {
+      const value = Shift.factOf(f, g);
+      // Asked once for all cars of a kind, such as those of one maker: known of one, known of all.
+      const item = value && asks.find(x => x.fact === f.id && (f.once ? f.once(x.photo) === f.once(g) : x.car.key === c.car.key));
+      const known = know['fact:' + f.id] || (item && s.know[item.car.key]?.['fact:' + f.id]);
+      return value && (item || known) && { label: f.label, text: known ? Shift.factText(f, value) : '' };
+    }).filter(Boolean);
+    const quiz = Shift.byId('trivia'), story = quiz?.item('car:' + c.id), asked = story && s.modes.trivia?.items[story.id];
+    if (!rows.length && !story) return '';
+    const n = rows.filter(r => r.text).length;
+    return `${rows.length ? `<h3 class="block__title">Specs<span class="block__count">${figure(n, 'of ' + rows.length)}</span></h3>
+      <dl class="specs">${rows.map(r => `<div class="${r.text ? 'is-known' : ''}"><dt>${esc(r.label)}</dt><dd>${r.text ? esc(r.text) : '<span aria-label="Still open">?</span>'}</dd></div>`).join('')}</dl>` : ''}
+      ${story ? `<h3 class="block__title">Did you know</h3><p class="model__cue">${asked ? esc(story.fact) : 'There is a story to this one. It comes up in Trivia.'}</p>` : ''}`;
+  }
+
   // One car of the library. What is still open is named, never answered.
   function carPage(app, id) {
     const lib = app.session.library(), c = lib.car(id), state = lib.state(id);
@@ -91,6 +110,7 @@
           <p class="model__state">${mine ? '<span class="chip chip--model">In your library</span>' : '<span class="chip chip--met">Met, not named yet</span>'}<span class="model__open">${complete ? `<span class="model__done">${done}</span>100% complete` : !mine || lib.canComplete(id) ? `${figure(filled, 'of ' + parts.length)} filled in` : ''}</span></p>
           <dl class="parts">${parts.map(p => `<div class="part part--${colour[p.id]}${p.filled ? ' is-known' : ''}"><dt>${p.label}</dt><dd>${p.filled ? esc(p.value) : 'Still open'}</dd></div>`).join('')}</dl>
           ${hint ? `<p class="model__hint">${hint}</p>` : ''}
+          ${specSheet(app, c)}
           ${c.cue ? `<h3 class="block__title">How to spot it</h3><p class="model__cue">${esc(c.cue)}</p>` : ''}</div>
         <div class="model__more"><ul class="families">${groups.map(g => `<li><button type="button" class="family" data-act="lib-group" data-group="${esc(g.id)}"><span class="family__name">${esc(g.label)}</span><span class="family__count">${figure(g.in, 'of ' + num(g.total))}</span>${meter(g.in / g.total)}</button></li>`).join('')}</ul>
           ${others.length ? `<h3 class="block__title">More from ${esc(c.make)}</h3>${shelf(app, lib, others, 'shelf--all')}` : ''}</div>

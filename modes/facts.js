@@ -4,9 +4,9 @@
   let pictured = null;
   const cars = () => pictured || (pictured = root.CARS.filter(Shift.askable).map(c => {
     const car = Shift.catalog.carFacts(c.make, c.model, { type: c.type, start: c.start, end: c.end });
-    const generation = Shift.catalog.generation(car.key, c.start);
-    return generation && { id: c.id, name: c.name, photo: c, type: c.type, car, generation, tier: c.tier || 0, values: new Map() };
-  }).filter(Boolean));
+    const generation = Shift.catalog.forCar(c);
+    return { id: c.id, name: c.name, photo: c, type: c.type, car, generation, tier: c.tier || 0, values: new Map() };
+  }));
   const factOf = item => Shift.facts.find(f => f.id === item.fact);
   // One car's value of one fact, worked out once.
   const valueOf = (fact, c) => { if (!c.values.has(fact)) c.values.set(fact, Shift.factOf(fact, c.generation)); return c.values.get(fact); };
@@ -14,7 +14,7 @@
   const carById = id => (byId || (byId = new Map(cars().map(c => [c.id, c])))).get(id);
   const reveal = item => {
     const fact = factOf(item);
-    return { title: Shift.factText(fact, item.value), lead: 'It is', note: 'About the figure', photo: item.photo, cue: fact.generation ? 'First year of this generation.' : '',
+    return { title: Shift.factText(fact, item.value), lead: 'It is', note: 'About the figure', photo: item.photo, cue: fact.id === 'start' ? item.photo.classic ? 'The year it went on sale.' : 'First year of this generation.' : '',
       meta: fact.generation || item.value.min === item.value.max ? '' : 'Across all versions', key: item.car.key };
   };
   const base = {
@@ -25,18 +25,22 @@
     learned: item => ({ name: item.carName, line: `${factOf(item).label}: ${Shift.factText(factOf(item), item.value)}`, photo: item.photo }),
     teach: reveal
   };
-  const itemsFor = test => Shift.facts.flatMap(fact => cars().map(c => {
-    const value = valueOf(fact, c);
-    return value && test(fact, value) && { tier: c.tier, id: `${fact.id}:${c.id}`, name: `${c.name}: ${fact.label.toLowerCase()}`, carName: c.name,
+  // A name that says the answer: Fiat Panda (1980), Mercedes-Benz 190 E 2.3, Ford V8.
+  const told = (fact, c, value) => fact.id === 'start' ? /\b(19|20)\d\d\b/.test(c.name) : c.name.toLowerCase().split(/[\s-]+/).join(' ').includes(Shift.factText(fact, value).toLowerCase().replace(/ l$/, '').replace(/-/g, ' '));
+  const itemsFor = test => Shift.facts.flatMap(fact => { const had = new Set(); return [...cars()].sort((a, b) => fact.once ? a.tier - b.tier : 0).map(c => {
+    const value = valueOf(fact, c), once = fact.once?.(c.generation);
+    if (!value || fact.rare?.(value, c) === false || had.has(once) || told(fact, c, value)) return null;
+    if (once) had.add(once);
+    return test(fact, value) && { tier: c.tier, id: `${fact.id}:${c.id}`, name: `${c.name}: ${fact.label.toLowerCase()}`, carName: c.name,
       carId: c.id, fact: fact.id, value, photo: c.photo, car: c.car, family: fact.label, group: fact.id + c.type, starter: c.photo.wellKnown };
-  }).filter(Boolean));
+  }).filter(Boolean); });
 
   // One car, pick the value.
   const options = (item, level) => {
     const fact = factOf(item);
     if (fact.kind === 'category') {
       const excluded = [item.value.value, ...(fact.overlaps[item.value.value] || [])];
-      return fact.values.filter(v => !excluded.includes(v));
+      return (fact.near?.[item.value.value] || fact.values).filter(v => !excluded.includes(v));
     }
     const truth = fact.ask.value(item.value.min, item.value.max);
     const list = fact.ask.candidates === 'years' ? Array.from({ length: 31 }, (_, i) => truth - 15 + i).filter(y => y <= 2026) : fact.ask.candidates;
@@ -59,7 +63,7 @@
       const fact = factOf(item);
       const answer = `${item.fact}=${fact.kind === 'category' ? item.value.value : fact.ask.value(item.value.min, item.value.max)}`;
       const wrong = options(item, level);
-      return { answer, options: [answer, ...(fact.kind === 'category' ? shuffled(wrong) : wrong).slice(0, 3).map(v => `${item.fact}=${v}`)] };
+      return { answer, options: [answer, ...(fact.kind === 'category' && !(level === 2 && fact.near) ? shuffled(wrong) : wrong).slice(0, 3).map(v => `${item.fact}=${v}`)] };
     },
     option(key) {
       const [id, v] = key.split('=');
@@ -67,7 +71,7 @@
       return fact && { label: fact.kind === 'number' ? fact.show(+v, +v) : fact.show(v) };
     },
     prompt: item => ({ photos: [item.photo], revealed: true, caption: item.carName }),
-    ask: item => ({ title: factOf(item).ask.question, sub: '' }),
+    ask: item => ({ title: item.fact === 'start' && item.photo.classic ? 'When did this car arrive?' : factOf(item).ask.question, sub: '' }),
     side(key) { const o = this.option(key); return o && { title: o.label, photo: null, cue: '', meta: '' }; }
   });
 

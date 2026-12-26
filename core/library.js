@@ -51,6 +51,7 @@
           x.filled.add(part);
           x.by.add(mode.id);
           const fact = item.fact && Shift.facts.find(f => f.id === item.fact);
+          if (item.fact && !fact) x.facts.add('Its story, from Trivia');
           if (fact) x[part === 'engine' ? 'engine' : 'facts'].add(`${fact.label}: ${Shift.factText(fact, item.value)}`);
           else if (item.engine) x.engine.add(item.engine);
         }

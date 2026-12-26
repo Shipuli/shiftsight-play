@@ -10,7 +10,7 @@
 
   Shift.fact({
     id: 'power', label: 'Power', kind: 'number',
-    read: v => range(40, 2100)(v.power),
+    read: v => range(5, 2100)(v.power),
     raw: v => v.power,
     show: (a, b) => span(a, b, 'hp'),
     // Every version of the winner has at least this much more than every version of the other.
@@ -50,6 +50,42 @@
     overlaps: { Hybrid: ['Petrol', 'Diesel'] },
     show: a => a,
     ask: { question: 'What powers it?' }
+  });
+
+  // How the cylinders stand. The database says it in the name of a version, and only for the V and W engines.
+  const LAYOUTS = ['Single cylinder', 'Inline-two', 'Inline-three', 'Inline-four', 'Inline-five', 'Inline-six', 'Inline-eight', 'Flat-twin', 'Flat-four', 'Flat-six', 'Flat-twelve', 'V-twin', 'V4', 'V6', 'V8', 'V10', 'V12', 'W12', 'W16', 'Rotary'];
+  Shift.fact({
+    id: 'cylinders', label: 'Cylinders', part: 'engine',
+    read: v => { const x = v.layout || (v.fuel !== 'Electric' && /\b(V6|V8|V10|V12|W12|W16)\b/.exec(v.name || '')?.[1]) || null; return LAYOUTS.includes(x) ? x : null; },
+    raw: v => v.layout,
+    values: LAYOUTS,
+    // Wrong answers a fan would have to think about: the nearest in the list of its kind.
+    near: { 'Single cylinder': ['Inline-two', 'Flat-twin', 'Inline-three'], 'Inline-two': ['Flat-twin', 'Inline-three', 'Inline-four', 'Single cylinder'], 'V-twin': ['Inline-two', 'Flat-twin', 'Single cylinder'], 'Flat-twelve': ['V12', 'Flat-six', 'V8'],
+      'Inline-three': ['Inline-four', 'Flat-twin', 'V6'], 'Inline-four': ['Inline-three', 'Flat-four', 'V6', 'Inline-six'], 'Inline-five': ['Inline-four', 'Inline-six', 'V6'], 'Inline-six': ['V6', 'V8', 'Inline-four', 'Flat-six'],
+      'Inline-eight': ['V8', 'Inline-six', 'V12'], 'Flat-twin': ['Inline-four', 'Inline-three', 'Flat-four'], 'Flat-four': ['Inline-four', 'Flat-six', 'Flat-twin'], 'Flat-six': ['Inline-six', 'V6', 'Flat-four', 'V8'],
+      V4: ['Inline-four', 'Flat-four', 'V6'], V6: ['Inline-four', 'V8', 'Inline-six', 'Flat-six'], V8: ['V6', 'V12', 'Inline-six', 'V10'], V10: ['V8', 'V12', 'W12', 'V6'], V12: ['V8', 'V10', 'Inline-six', 'W12'],
+      W12: ['V12', 'V8', 'W16'], W16: ['W12', 'V12', 'V8'], Rotary: ['Inline-four', 'V6', 'Flat-four'] },
+    show: a => a,
+    ask: { question: 'What kind of engine does it have?' }
+  });
+  Shift.fact({
+    id: 'position', label: 'Engine sits', part: 'engine',
+    read: v => ({ Front: 'In front', Middle: 'In the middle', Rear: 'At the back' })[v.position] || null,
+    raw: v => v.position,
+    values: ['In front', 'In the middle', 'At the back'],
+    // Nearly every engine is in front. Asked of one such car in five, the question stays open.
+    rare: (value, c) => value.value !== 'In front' || [...c.id].reduce((n, x) => n + x.charCodeAt(0), 0) % 5 === 0,
+    show: a => a,
+    ask: { question: 'Where is the engine?' }
+  });
+  Shift.fact({
+    // once: asked of one car of each maker, or it would be the same question again and again.
+    id: 'country', label: 'Maker from', generation: true, once: g => Shift.plain(g.make),
+    read: g => root.KNOW?.countries[g.make] || null,
+    raw: g => g.make,
+    values: [...new Set(Object.values(root.KNOW?.countries || {}))],
+    show: a => a,
+    ask: { question: 'Which country did its maker start in?' }
   });
 
   // What holds for every version of a generation: a value, a range, or null when the data does not settle it.

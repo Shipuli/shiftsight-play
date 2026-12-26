@@ -112,7 +112,7 @@
   }
 
   // Which colour of the data palette a mode's knowledge wears.
-  const partOf = mode => ({ cars: 'model', models: 'maker', engines: 'engine' }[mode.collection.id] || 'facts');
+  const partOf = mode => ({ cars: 'model', models: 'maker', engines: 'engine', trivia: 'trivia' }[mode.collection.id] || 'facts');
 
   Shift.ui = { esc, num, icon, mark, logo, markPaths, car, cut, covers, pieces, name, engine, label, credit, creditText, button, key, iconButton, meter, figure, statBlock, listRow, garageRow, partOf, statusWords };
 })(window);

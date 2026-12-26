@@ -14,7 +14,7 @@
     collection: { id: 'cars', noun: ['car', 'cars'], can: 'you can name' },
     items,
     teach(c, result) {
-      const generation = Shift.catalog.generation(c.car.key, c.start);
+      const generation = Shift.catalog.forCar(c);
       turn = result ? result.level + c.name.length : turn;
       return { title: c.name, photo: c, cue: c.cue || '', meta: [c.type, Shift.years(c.start, c.end)].filter(Boolean).join(', '),
         fact: Shift.factLine(generation, turn), key: c.car.key };
@@ -36,17 +36,22 @@
     ...cars,
     adds: true,
     levels: ['Mixed', 'Same body type', 'Near twins'],
-    distractors(car, level, { items, shuffled }) {
+    distractors(car, level, { items, shuffled, skill = 0 }) {
       const others = shuffled(items.filter(o => o.id !== car.id && !(o.make === car.make && o.model === car.model) && !Shift.sharesPhoto(car, o)));
       if (level === 0) {
         const seen = new Set([car.type]);
         return [...others.filter(o => !seen.has(o.type) && seen.add(o.type)), ...others.filter(o => o.type !== car.type)].map(o => o.id);
       }
-      // Closer up, other cars of the same maker come first, so the model is what is tested.
+      // Then all of one body type, with first one and later two from the same maker, so the badge alone is not enough.
       if (level === 1) {
-        return others.filter(o => o.type === car.type).sort((a, b) => (b.make === car.make) - (a.make === car.make)).map(o => o.id);
+        const type = others.filter(o => o.type === car.type), mates = type.filter(o => o.make === car.make).slice(0, skill >= 1 ? 2 : 1);
+        return [...mates, ...type.filter(o => o.make !== car.make), ...type].map(o => o.id);
       }
-      return others.sort((a, b) => (b.make === car.make) - (a.make === car.make) || closeness(car, b) - closeness(car, a)).map(o => o.id);
+      // At last every name is the same maker's, as far as it has them, and the model is all that is tested. Out of its
+      // six nearest, so it is not always the same three.
+      const near = others.sort((a, b) => (b.make === car.make) - (a.make === car.make) || closeness(car, b) - closeness(car, a));
+      const twins = near.filter(o => o.make === car.make).slice(0, 6);
+      return [...shuffled(twins).sort((a, b) => (b.type === car.type) - (a.type === car.type)), ...near].map(o => o.id);
     },
     option(id) { const c = this.item(id); return c && { label: c.name, photo: c }; },
     prompt: c => ({ photos: [c] }),

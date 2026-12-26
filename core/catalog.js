@@ -28,6 +28,20 @@
       const best = all.filter(g => g.start === latest);
       return best.length === 1 ? best[0] : null;
     },
+    // Everything known of one pictured car, in the shape of a generation: specs written for it, or the generation its
+    // photo shows, or, where several started together, all their versions: a fact must then hold for every one.
+    forCar(c) {
+      const about = { make: c.make, name: c.name }, w = root.KNOW?.specs[c.id];
+      if (w) {
+        const drive = { Front: 'Front Wheel Drive', Rear: 'Rear Wheel Drive', All: 'All Wheel Drive' }[w.drive] || null;
+        return { ...about, start: c.start, end: c.end, variants: [0, 1].map(i => ({ name: '', fuel: w.fuel, power: w.hp?.[i] ?? null, cc: w.cc?.[i] ?? null, drive, layout: w.layout, position: w.position })) };
+      }
+      const key = Shift.key(c.make, c.model), one = this.generation(key, c.start);
+      if (one) return { ...one, ...about };
+      const all = (this.get(key)?.generations || []).filter(g => g.variants.length && g.start <= c.start + 1 && g.start >= c.start - 2 && (!g.end || g.end >= c.start));
+      const latest = Math.max(...all.map(g => g.start));
+      return { ...about, start: null, end: null, variants: all.filter(g => g.start === latest).flatMap(g => g.variants) };
+    },
     // Car facts for sets, for anything that only knows make and model.
     carFacts(make, model, extra = {}) {
       const key = Shift.key(make, model);

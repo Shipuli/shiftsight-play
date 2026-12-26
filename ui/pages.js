@@ -251,8 +251,9 @@
     const engines = Shift.modes.filter(mode => mode.collection.id === 'engines').flatMap(mode => mode.items()
       .filter(i => i.car.key === key && session.state.modes[mode.id]?.items[i.id]));
     const generation = own && Shift.catalog.generation(key, own.start);
+    const ofPhoto = own && Shift.catalog.forCar(own);
     const year = own?.start || photo?.start || m?.generations.find(g => g.variants.length)?.start;
-    const shownGeneration = generation || Shift.catalog.generation(key, year);
+    const shownGeneration = ofPhoto || Shift.catalog.generation(key, year);
     const facts = Shift.facts.map(fact => ({ fact, value: Shift.factOf(fact, shownGeneration) })).filter(x => x.value);
     const factText = x => Shift.factText(x.fact, x.value);
     const rightEngine = engines.find(i => Shift.modes.some(mode => session.state.modes[mode.id]?.items[i.id]?.right));
@@ -306,6 +307,7 @@
     return `${head('Sources and credits')}
       <div class="page page-credits">
         <p>The car data is an adapted version of the <a href="https://github.com/gor3a/vehicle-makes-models" target="_blank" rel="noopener">vehicle-makes-models</a> database, compiled from <a href="https://www.autoevolution.com/cars/" target="_blank" rel="noopener">autoevolution.com</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License (ODbL) 1.0</a>. It is filtered to 2017 to 2026 and grouped by model.</p>
+        <p>Specs of older cars and the trivia about each car were read from its Wikipedia article and written in our own words. Wikipedia is under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
         <p>Photos are resized from their originals and, where the cut is clean, their backgrounds are removed. Badges and plates are covered until you answer.</p>
         <ul class="rows">${refs.map(r => `<li class="row"><div class="row__body"><span class="row__main"><span class="row__label">${esc(r.shows)}</span><span class="row__note">${creditText(r)}</span></span></div></li>`).join('')}</ul>
       </div>`;
