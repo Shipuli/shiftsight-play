@@ -6,7 +6,11 @@
   const Shift = root.Shift;
   const packs = new Map(), waiting = new Set();
   const index = () => root.IMG_INDEX || {};
-  const packOf = (id, v) => { const e = index()[id]; return e && (v === 's' ? e.s : v === 'g' ? e.g : e.a); };
+  // On the public site every car is a pack of its own (tools/build.mjs), so nothing is fetched that is not shown.
+  const packOf = (id, v) => {
+    const e = index()[id], kind = v === 's' || v === 'g' ? v : 'a';
+    return e?.[kind] && (root.IMG_SPLIT ? `${kind}/${id}` : e[kind]);
+  };
   // On the page, or in a view being made ready for it.
   const wanted = img => img.isConnected || img.closest('[data-draft]');
   const tries = new Map();

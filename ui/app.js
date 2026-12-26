@@ -3,7 +3,7 @@
 (() => {
   const Shift = window.Shift;
   const { esc, num, icon, mark, penMark, car, cut, covers, pieces, label, credit, key, iconButton, figure } = Shift.ui;
-  const KEY = 'shiftsight-proto-v2';
+  const KEY = Shift.data.KEY;
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
   const game = $('#app'), layer = $('#layer'), zoomBox = $('#zoom');
@@ -25,6 +25,8 @@
       app.session.achievements();
     } catch { app.session = Shift.createSession(null); }
   }
+  // Everything but the first screen needs the car data.
+  const ready = () => Shift.data.load().then(() => { if (!app.session) { load(); Shift.sets(); } });
 
   /* ---------- shared pieces of the play screen ---------- */
   let openedAt = 0, answeredAt = 0, endedAt = 0, revealTimer = 0, closeMoment = null;
@@ -94,6 +96,8 @@
   const sameMaker = (mode, q) => new Set(q.options.map(id => mode.option(id).photo?.make)).size === 1;
   function renderQuestion(animate) {
     const g = current();
+    // The next car comes in while this one is being thought about.
+    setTimeout(() => preloadNext(g), 900);
     const q = g.question();
     const mode = g.mode;
     const item = mode.item(q.id);
@@ -375,6 +379,8 @@
     s.introSeen = true;
     save();
   }
+  // Everyday cars, asked from four names.
+  const firstRound = () => Object.assign(app.session.state, { mode: Shift.modes[0].id, set: 'everyday' });
   function play(modeId = app.session.state.mode) {
     app.session.state.mode = modeId;
     deal();
@@ -454,14 +460,20 @@
     drawn = base;
     if (base.name === 'round') return open(!base.seen && (base.seen = true));
     if (base.name === 'end') return drawEnd(base);
-    const s = app.session.state;
     game.className = 'screen screen-' + base.name;
     if (base.name === 'intro') {
       game.innerHTML = Shift.flow.intro(app);
-      Shift.flow.startLineup(app, $('.lineup', game));
-      Shift.images.preload(app.session.library().cars[0].id, 'a');
+      // The cars on show first, then the data, then the first question's car.
+      Promise.race([Shift.flow.startLineup(app, $('.lineup', game)), new Promise(done => setTimeout(done, 4000))]).then(ready).then(() => {
+        if (drawn !== base) return;
+        firstRound();
+        const g = current();
+        if (!g.current) app.session.start();
+        preloadNext({ mode: g.mode, current: { slots: g.current.slots, position: -1 } });
+      });
       return;
     }
+    const s = app.session.state;
     game.innerHTML = Shift.flow.home(app);
     $('.home', game).scrollTop = base.scroll || 0;
     s.seenMenu = s.seq;
@@ -512,6 +524,24 @@
       if (status) status.textContent = message;
     }, 'image/png');
   }
+
+  const status = async message => { const text = await message, line = $('.card-status', layer); if (line) line.textContent = text; };
+  // A file saved here or on another device. Nothing is replaced before the player has seen both and said so.
+  async function openSaved(input) {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    const text = file.size < 2e7 ? await file.text() : '';
+    await ready();
+    const state = Shift.save.unpack(text);
+    if (nav.at(-1).name !== 'keep') return;
+    if (!state) return status('That is not a ShiftSight progress file.');
+    app.found = { state, lib: Shift.createSession(state).library() };
+    redraw();
+    $('[data-act="keep-use"]', layer).focus({ preventScroll: true });
+  }
+  // Android and desktop Chrome offer to install; elsewhere the page says how.
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); app.offer = e; });
 
   function showZoom(html, what) {
     zoomBox.innerHTML = `<div class="zoom__inner" role="dialog" aria-modal="true" aria-label="${what}">${html}${iconButton('unzoom', 'cross', 'Close')}</div>`;
@@ -573,6 +603,18 @@
     'card-share': () => withCard(async blob => await Shift.save.share('shiftsight-player-card.png', blob) ? '' : Shift.save.file('shiftsight-player-card.png', blob)),
     more: el => { app.showAll[el.dataset.block] = true; redraw(); },
     credits: () => show('credits'),
+    keep: () => { app.found = null; show('keep'); },
+    'keep-save': () => status(Shift.save.file(...Shift.save.pack(app.session.state))),
+    'keep-share': () => status(Shift.save.share(...Shift.save.pack(app.session.state)).then(ok => ok ? '' : 'This could not be shared here. Save the file instead.')),
+    'keep-open': () => $('[data-change="keep-file"]', layer).click(),
+    'keep-use': () => {
+      app.session = Shift.createSession(app.found.state);
+      app.found = null;
+      save();
+      home();
+    },
+    'keep-cancel': () => { app.found = null; redraw(); },
+    install: async () => { const offer = app.offer; app.offer = null; await offer?.prompt(); redraw(); },
     library: () => openLibrary(),
     models: () => { app.library = freshLibrary(); show('library'); },
     'lib-filter': el => { app.lib.filter = el.dataset.filter; const top = nav.at(-1); if (top.name === 'group') top.args = [top.args[0], 1]; refilter('filter', app.lib.filter); },
@@ -637,15 +679,24 @@
     const input = $('input', e.target);
     const form = e.target.dataset.form;
     if (form) {
-      app.session.state.name = input.value.trim().slice(0, 16);
+      const name = input.value.trim().slice(0, 16);
       input.blur();
-      if (form === 'name') { save(); return back(); }
-      // The first round: everyday cars, asked from four names.
-      Object.assign(app.session.state, { mode: Shift.modes[0].id, set: 'everyday' });
-      deal();
-      nav = [{ name: 'home' }];
-      record('replaceState');
-      return go({ name: 'round' });
+      if (form === 'name') { app.session.state.name = name; save(); return back(); }
+      const go_ = $('.key', e.target);
+      if (go_.disabled) return;
+      go_.disabled = true;
+      if (!app.session) $('.key__main', go_).textContent = 'Getting the cars';
+      ready().then(() => {
+        go_.disabled = false;
+        if (nav.at(-1).name !== 'intro') return;
+        app.session.state.name = name;
+        firstRound();
+        deal();
+        nav = [{ name: 'home' }];
+        record('replaceState');
+        go({ name: 'round' });
+      });
+      return;
     }
     if (performance.now() - openedAt < 200) return;
     if (input.value.trim()) return answer(input.value.trim());
@@ -675,6 +726,7 @@
   });
   document.addEventListener('change', e => {
     const what = e.target.dataset.change;
+    if (what === 'keep-file') return openSaved(e.target);
     if (what?.startsWith('lib-')) {
       const field = what.slice(4);
       app.library[field] = field === 'photos' ? e.target.checked : e.target.value;
@@ -720,15 +772,20 @@
   // A save with a name or any answer opens on the menu; a first visit on the intro. A reload is the same, and
   // the history it may still hold is rolled back to where it began.
   function boot() {
-    load();
-    Shift.sets();
-    const s = app.session.state;
-    const returning = s.introSeen || s.name || Object.values(s.modes).some(m => Object.keys(m.items || {}).length);
-    nav = [{ name: returning ? 'home' : 'intro' }];
-    const depth = history.state?.n;
-    if (depth) travel(depth);
-    else record('replaceState');
-    render();
+    let saved = false;
+    try { saved = !!localStorage.getItem(KEY); } catch { /* a new player every time */ }
+    const begin = () => {
+      const s = app.session?.state;
+      const returning = s && (s.introSeen || s.name || Object.values(s.modes).some(m => Object.keys(m.items || {}).length));
+      nav = [{ name: returning ? 'home' : 'intro' }];
+      const depth = history.state?.n;
+      if (depth) travel(depth);
+      else record('replaceState');
+      render();
+      // Asks the browser not to clear the save when it needs room. Firefox would ask the player, so not there.
+      if (returning && !/Firefox/.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {});
+    };
+    if (saved) ready().then(begin); else begin();
   }
   boot();
 })();

@@ -122,5 +122,29 @@
       <div class="page page--name">${Shift.flow.ask(app, 'name', 'Save')}</div>`;
   }
 
-  Object.assign(Shift.pages, { yours, list, group, car: carPage, name });
+  // Progress is only in this browser, so there is a way to take it along: a file, saved here and opened there.
+  function progress(app) {
+    const { found, session } = app, tell = (title, lib, state) => { const n = lib.count(); return `<div class="kept"><h2 class="kept__who">${title}</h2>
+      <p class="kept__cars">${figure(n.in, `of ${num(n.total)} cars`)}</p><p class="kept__more">${esc([state.name, `${num(state.log.length)} ${state.log.length === 1 ? 'round' : 'rounds'}`].filter(Boolean).join(', '))}</p></div>`; };
+    const here = session && session.state.log.length + session.library().count().in > 0;
+    const file = `<input type="file" accept=".txt,.json,text/plain" data-change="keep-file" aria-label="Progress file" hidden>`;
+    if (found) return `${Shift.pages.head('Open progress')}<div class="page page--keep">
+      <div class="kepts">${tell('In the file', found.lib, found.state)}${here ? tell('On this device', session.library(), session.state) : ''}</div>
+      ${here ? '<p class="keep__text">The file takes the place of what is on this device.</p>' : ''}
+      <div class="card-actions">${key('keep-use', here ? 'Replace with the file' : 'Continue with this', { kind: 'key--go' })}${key('keep-cancel', 'Cancel')}</div></div>`;
+    const phone = /iPhone|iPad/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const install = Shift.save.inArtifact() || installed ? '' : app.offer ? key('install', 'Install ShiftSight')
+      : phone ? `<p class="keep__text">In Safari tap Share, then Add to Home Screen. The game there starts empty: save your progress here first, then open the file there.</p>` : '';
+    const [name_, type] = ['shiftsight-progress.txt', 'text/plain'];
+    return `${Shift.pages.head('Your progress')}<div class="page page--keep">
+      ${here ? `<section class="keep"><h2 class="block__title">Save</h2><p class="keep__text">Your progress is only in this browser. Save it to a file to keep it safe or to go on with it on another device.</p>
+        <div class="card-actions">${key('keep-save', 'Save to a file', { kind: 'key--go' })}${!Shift.save.inArtifact() && Shift.save.canShare(name_, type) ? key('keep-share', 'Send to another device') : ''}</div></section>` : ''}
+      <section class="keep"><h2 class="block__title">Open</h2><p class="keep__text">Go on from a file you saved earlier.</p>
+        <div class="card-actions">${key('keep-open', 'Open a saved file')}</div>${file}</section>
+      ${install ? `<section class="keep"><h2 class="block__title">On your home screen</h2>${install}</section>` : ''}
+      <p class="card-status" role="status"></p></div>`;
+  }
+
+  Object.assign(Shift.pages, { yours, list, group, car: carPage, name, keep: progress });
 })(window);

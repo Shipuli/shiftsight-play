@@ -3,7 +3,7 @@
 (root => {
   const Shift = root.Shift;
   Shift.facts = [];
-  Shift.fact = def => Shift.facts.push({ part: 'specs', kind: 'category', overlaps: {}, ...def });
+  Shift.fact = def => Shift.facts.push(Object.defineProperties({ part: 'specs', kind: 'category', overlaps: {} }, Object.getOwnPropertyDescriptors(def)));
   const range = (lo, hi) => v => typeof v === 'number' && v >= lo && v <= hi ? v : null;
   const span = (a, b, unit) => a === b ? `${a} ${unit}` : `${a} to ${b} ${unit}`;
   const litres = cc => (Math.round(cc / 100) / 10).toFixed(1);
@@ -83,7 +83,8 @@
     id: 'country', label: 'Maker from', generation: true, once: g => Shift.plain(g.make),
     read: g => root.KNOW?.countries[g.make] || null,
     raw: g => g.make,
-    values: [...new Set(Object.values(root.KNOW?.countries || {}))],
+    // Read when asked for: the data arrives after this file.
+    get values() { return [...new Set(Object.values(root.KNOW?.countries || {}))]; },
     show: a => a,
     ask: { question: 'Which country did its maker start in?' }
   });

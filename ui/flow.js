@@ -9,40 +9,40 @@
 
   /* ---------- the first visit ---------- */
 // The game, playing itself: cars wait in the dark, one rolls into the light, is named, and turns to colour.
-  const LINEUP = ['emira', '308', 'catalog-lamborghini-temerario', 'defender', 'catalog-ferrari-amalfi'];
+  // Drawn before the car data is here, from data/first.js.
   function intro(app) {
-    const lib = app.session.library();
     return `<div class="intro">
       <p class="intro__brand">${logo()}<span class="wordmark">ShiftSight</span></p>
       <h1 class="intro__line">How many cars can you name?</h1>
       <div class="lineup" aria-hidden="true"><div class="lineup__floor"></div><p class="lineup__name"></p></div>
       <div class="intro__go"><button type="button" class="key key--go" data-act="who" data-primary><span class="key__label"><span class="key__main">Play</span></span><kbd class="key__n">Enter</kbd></button>
-        <p class="intro__note">${figure(lib.total)} cars to collect</p></div>
-      ${ask(app, 'start', 'Play')}</div>`;
+        <p class="intro__note">${figure(num(root.FIRST.total))} cars to collect</p></div>
+      ${ask(app, 'start', 'Play', '<button type="button" class="link" data-act="keep">I have saved progress</button>')}</div>`;
   }
   // The name, written straight on the screen. It sits at the top, so a phone's keyboard opens below it and nothing moves.
-  const ask = (app, form, go) => `<form class="ask" data-form="${form}" novalidate><label class="ask__label" for="player">Who’s playing?</label>
-      <input id="player" class="ask__name" name="player" type="text" maxlength="16" placeholder="Your name" autocomplete="given-name" autocapitalize="words" autocorrect="off" enterkeyhint="go" spellcheck="false" value="${esc(app.session.state.name)}" data-focus>
+  const ask = (app, form, go, more = '') => `<form class="ask" data-form="${form}" novalidate><label class="ask__label" for="player">Who’s playing?</label>
+      <input id="player" class="ask__name" name="player" type="text" maxlength="16" placeholder="Your name" autocomplete="given-name" autocapitalize="words" autocorrect="off" enterkeyhint="go" spellcheck="false" value="${esc(app.session?.state.name || '')}" data-focus>
       <button type="submit" class="key key--go"><span class="key__label"><span class="key__main">${go}</span></span></button>
-      <p class="ask__note">You can leave it empty. It stays on this device.</p></form>`;
+      <p class="ask__note">You can leave it empty. It stays on this device.</p>${more}</form>`;
+  // Resolves when the cars that open the show are there.
   function startLineup(app, box) {
-    const lib = app.session.library(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-    const cars = LINEUP.map(id => lib.car(id)).filter(Boolean), name = box.querySelector('.lineup__name');
-    if (cars.length < 3) return;
+    const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const cars = root.FIRST.cars, name = box.querySelector('.lineup__name');
+    if (cars.length < 3) return Promise.resolve();
     const nodes = [];
     let at = 0, timers = [];
     const later = (fn, ms) => timers.push(setTimeout(() => box.isConnected && fn(), ms));
     // How far a car stands from the light: 0 in it, 1 next in line on the right, -1 just left.
     const place = i => { const n = cars.length, d = (i - at % n + n) % n; return d > n / 2 ? d - n : d; };
     const add = i => {
-      if (nodes[i]) return;
+      if (nodes[i]) return null;
       const node = document.createElement('div');
       node.className = 'lineup__car';
       node.innerHTML = car(cars[i]);
       nodes[i] = node;
       node.style.setProperty('--d', place(i));
       box.append(node);
-      Shift.images.flatten(node.firstElementChild).then(() => node.classList.add('is-ready'));
+      return Shift.images.flatten(node.firstElementChild).then(() => node.classList.add('is-ready'));
     };
     const light = () => {
       const c = cars[at % cars.length];
@@ -65,11 +65,12 @@
       later(light, 950);
       later(step, 3600);
     };
-    [0, 1, cars.length - 1].forEach(add);
+    const shown = Promise.all([0, 1, cars.length - 1].map(add));
     later(light, calm ? 0 : 900);
-    if (calm) return;
+    if (calm) return shown;
     later(() => cars.forEach((_, i) => add(i)), 1800);
     later(step, 3600);
+    return shown;
   }
 
   /* ---------- the main menu ---------- */
@@ -141,7 +142,7 @@
         <section class="block block--modes">${group('Add cars', 'Name it and it is yours', Shift.modes.filter(m => m.adds && m.items().length))}
           ${group('Complete your cars', 'Fill in each car’s page', Shift.modes.filter(m => !m.adds))}</section>
         <div class="home__foot"><nav class="home__minor" aria-label="More"><button type="button" data-act="stats">Stats</button>
-          <button type="button" data-act="name">Change name</button><button type="button" data-act="credits">Sources and credits</button></nav></div>
+          <button type="button" data-act="keep">Save or move progress</button><button type="button" data-act="name">Change name</button><button type="button" data-act="credits">Sources and credits</button></nav></div>
       </div>`;
   }
 

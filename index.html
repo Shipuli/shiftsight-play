@@ -5,22 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark">
 <title>ShiftSight</title>
+<meta name="description" content="Name the car from its photo and fill your library.">
+<meta name="theme-color" content="#1D1E20">
+<meta name="apple-mobile-web-app-title" content="ShiftSight">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300;400;500;600&family=Funnel+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main id="app"></main>
+<main id="app"><p class="boot wordmark">ShiftSight</p></main>
 <div id="layer" hidden></div>
 <div id="zoom" hidden></div>
 <p id="say" class="sr" aria-live="polite"></p>
-<script src="data/cars.js"></script>
-<script src="data/catalog.js"></script>
-<script src="data/photos.js"></script>
-<script src="data/maker.js"></script>
-<script src="data/engine.js"></script>
-<script src="data/know.js"></script>
-<script src="data/img/index.js"></script>
+<script src="data/first.js"></script>
+<script src="core/data.js"></script>
 <script src="core/registry.js"></script>
 <script src="core/catalog.js"></script>
 <script src="core/library.js"></script>

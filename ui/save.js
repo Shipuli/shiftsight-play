@@ -22,15 +22,31 @@ window.Shift.save = (() => {
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     return 'Download started.';
   }
-  const canShare = () => {
-    try { return !!navigator.share && !!navigator.canShare?.({ files: [new File([], 'card.png', { type: 'image/png' })] }); } catch { return false; }
+  const canShare = (name = 'card.png', type = 'image/png') => {
+    try { return !!navigator.share && !!navigator.canShare?.({ files: [new File(['x'], name, { type })] }); } catch { return false; }
   };
   // Resolves to false when sharing is not possible here, so the caller can save instead.
   async function share(filename, blob) {
     try {
-      await navigator.share({ title: 'ShiftSight', files: [new File([blob], filename, { type: 'image/png' })] });
+      await navigator.share({ title: 'ShiftSight', files: [new File([blob], filename, { type: blob.type })] });
       return true;
     } catch (error) { return error.name === 'AbortError'; }
   }
-  return { file, share, canShare };
+  // The whole of a player's progress as a file. Plain text, because phones share that everywhere.
+  const pack = state => [`shiftsight-progress-${new Date().toISOString().slice(0, 10)}.txt`,
+    new Blob([JSON.stringify({ game: 'ShiftSight', state })], { type: 'text/plain' })];
+  // What was packed, or null when it is anything else.
+  function unpack(text) {
+    try {
+      const { game, state } = JSON.parse(text);
+      const plain = x => !!x && typeof x === 'object' && !Array.isArray(x);
+      if (game !== 'ShiftSight' || state?.v !== 2 || !plain(state.modes) || !plain(state.know) || !plain(state.mix) || !Array.isArray(state.log)) return null;
+      for (const n of ['combo', 'bestCombo', 'seq', 'won', 'seenMenu', 'seenLibrary']) if (n in state) state[n] = Number(state[n]) || 0;
+      state.name = String(state.name || '').slice(0, 24);
+      const session = window.Shift.createSession(state);
+      session.rank(); session.achievements(); session.mixups(); session.unfinished();
+      return state;
+    } catch { return null; }
+  }
+  return { file, share, canShare, inArtifact, pack, unpack };
 })();

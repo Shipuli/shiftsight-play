@@ -787,3 +787,11 @@ button.side:active:not(:disabled){transform:translateY(2px)}
 .pen{position:absolute;left:0;top:0;z-index:1;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--key);color:var(--key-ink);box-shadow:0 2px 0 var(--key-lip)} .pen .icon{width:15px;height:15px}
 .gain__pic,.slot>button{position:relative} .slot .pen{left:4px;top:4px}
 .chip--pen{display:inline-flex;align-items:center;gap:4px;background:var(--key);color:var(--key-ink)} .chip--pen .icon{width:14px;height:14px}
+
+/* ================= before the data is here, and taking progress along ================= */
+.boot{margin:auto;opacity:0;animation:boot 400ms 700ms forwards} @keyframes boot{to{opacity:.7}}
+.ask .link{min-height:44px;margin-top:6px;padding:0 12px;font:500 15px/20px var(--text);color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--ink-2)}
+.page--keep{max-width:640px} .keep{display:grid;gap:6px} .keep .card-actions{margin-top:10px} .keep__text{font:400 16px/24px var(--text);color:var(--ink-2)}
+.kepts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.kept{display:grid;gap:6px;padding:16px;border-radius:var(--r-tile);background:var(--surface)}
+.kept__who{font:500 14px/20px var(--text);color:var(--ink-2)} .kept__cars{font-size:26px;line-height:32px} .kept__more{font:400 14px/20px var(--text);color:var(--ink-2);overflow-wrap:anywhere}
