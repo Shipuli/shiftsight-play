@@ -1,0 +1,248 @@
+// Round logic for any mode and set. No DOM, no storage. Same rules as ../../shared/game.js: each item has a level
+// that sets how close its wrong options are; a right answer moves it up and spaces it out, a wrong one moves it
+// down and brings it back at least three questions later, or opens the next round that includes it.
+(root => {
+  const Shift = root.Shift;
+  const roundSize = 12;
+  const gaps = [2, 5, 12];
+
+  // state is the mode's knowledge (shared by all sets); state.by[setId] holds that set's plan and current round.
+  // have(id): the car is already the player's. A round on a chosen part asks for the others first.
+  Shift.createRounds = ({ mode, state, setId = 'all', seed = 1, have = null }) => {
+    const all = mode.items();
+    const pool = Shift.pool(mode, setId);
+    const inPool = new Set(pool.map(i => i.id));
+    const top = mode.levels.length - 1;
+    const typed = mode.answerType === 'typed';
+    const size = Math.min(roundSize, pool.length);
+    const s = state || { seed, round: 0, items: {}, recent: [], by: {} };
+    const slotState = s.by[setId] || (s.by[setId] = { plan: null, current: null });
+    const game = { mode, setId, size, state: s };
+    Object.defineProperty(game, 'current', { get: () => slotState.current, set: v => { slotState.current = v; } });
+
+    function random() {
+      s.seed = (s.seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(s.seed ^ (s.seed >>> 15), 1 | s.seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+    }
+    function shuffled(list) {
+      const out = [...list];
+      for (let i = out.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [out[i], out[j]] = [out[j], out[i]];
+      }
+      return out;
+    }
+    const record = id => s.items[id];
+    const seenIds = () => Object.keys(s.items).filter(id => inPool.has(id));
+
+    function startLevel() {
+      const rate = n => s.recent.length >= n ? s.recent.slice(-n).filter(Boolean).length / n : 0;
+      return Math.min(top, rate(24) >= .9 ? 2 : rate(12) >= .75 ? 1 : 0);
+    }
+
+    // How far apart two cars are in time. A wrong option from another era would give the answer away.
+    const apart = (a, b) => a.car.start && b.car.start ? Math.abs(a.car.start - b.car.start) : 0;
+    const fair = (item, other) => other.id !== item.id && !(Shift.sharesPhoto && Shift.sharesPhoto(item, other));
+    const near = item => other => fair(item, other) && apart(item, other) <= Shift.ERA_SPAN;
+
+    // Familiar cars first: the pool widens as more are answered right. Items without a tier are always open.
+    const tier = item => item.tier || 0;
+    const reach = () => { const got = Object.values(s.items).filter(r => r.right).length; return got >= 150 ? 2 : got >= 30 ? 1 : 0; };
+
+    function optionsFor(item, level, mustInclude) {
+      const want = mode.optionCount - 1;
+      let candidates = pool.filter(near(item));
+      const distinct = list => new Set(list.map(mode.answerKey)).size;
+      // Wrong answers should be names the player could have heard, while there are enough of those.
+      const open = level >= 2 ? 2 : Math.max(tier(item), reach());
+      const familiar = candidates.filter(o => tier(o) <= open || o.id === mustInclude || mode.answerKey(o) === mustInclude);
+      if (distinct(familiar) > want * 2) candidates = familiar;
+      // A small set borrows the nearest cars outside it, never ones from another era.
+      if (distinct(candidates) < want + 1) {
+        const outside = all.filter(near(item)).filter(o => !inPool.has(o.id)).sort((a, b) => apart(item, a) - apart(item, b));
+        candidates = candidates.concat(outside.slice(0, 40));
+      }
+      if (mode.build) {
+        const built = mode.build(item, level, { candidates, shuffled, mustInclude });
+        return { answer: built.answer, options: shuffled(built.options) };
+      }
+      const correct = mode.answerKey(item);
+      const labels = new Set([mode.option(correct).label]);
+      const picks = [];
+      const allowed = new Set(candidates.map(mode.answerKey));
+      const add = key => {
+        if (picks.length >= want || key === correct || !allowed.has(key)) return;
+        const option = mode.option(key);
+        if (option && !labels.has(option.label)) { labels.add(option.label); picks.push(key); }
+      };
+      // What was picked for it last time comes back as an option: that is the difference to learn.
+      if (mustInclude) add(mustInclude);
+      mode.distractors(item, level, { items: candidates, shuffled }).some(key => (add(key), picks.length >= want));
+      if (picks.length < want) shuffled(candidates.map(mode.answerKey)).forEach(add);
+      // Nothing from its own time at all: the nearest there is, so there is still a choice.
+      if (!picks.length) {
+        const nearest = all.filter(o => fair(item, o)).sort((a, b) => apart(item, a) - apart(item, b)).map(mode.answerKey);
+        nearest.slice(0, 40).forEach(k => allowed.add(k));
+        nearest.some(k => (add(k), picks.length >= 1));
+      }
+      return { answer: correct, options: shuffled([correct, ...picks]) };
+    }
+
+    const fill = !!have && mode.adds && setId !== 'all';
+    function planRound() {
+      if (fill) return planFill();
+      const missed = seenIds().filter(id => record(id).missed).sort((a, b) => record(a).due - record(b).due).slice(0, Math.min(4, size));
+      const used = new Set(missed);
+      const take = (ids, count) => ids.filter(id => !used.has(id)).slice(0, Math.max(0, count)).map(id => (used.add(id), id));
+      const known = () => shuffled(seenIds().filter(id => !record(id).missed)).sort((a, b) => record(a).due - record(b).due);
+      const due = take(known().filter(id => record(id).due <= s.round + 1), Math.min(4, size - used.size));
+      const last = take(known().filter(id => record(id).level > 0), Math.min(1, size - used.size));
+      let unseen = shuffled(pool.filter(item => !record(item.id)));
+      const fresh = [];
+      if (s.round === 0) {
+        const families = new Set();
+        fresh.push(...take(unseen.filter(i => i.starter && !families.has(i.family) && families.add(i.family)).map(i => i.id), Math.min(4, size)));
+      }
+      const wanted = size - missed.length - due.length - last.length;
+      // Only the familiar ones while they last.
+      let open = reach();
+      while (open < 2 && unseen.filter(i => tier(i) <= open && !used.has(i.id)).length < wanted - fresh.length) open++;
+      unseen = unseen.filter(i => tier(i) <= open);
+      const groups = new Map();
+      for (const item of unseen) {
+        const key = item.group ?? item.family;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(item.id);
+      }
+      const order = shuffled([...groups.values()]);
+      // Three from one group at a time: near neighbours are easier to learn against each other.
+      for (let pass = 0; pass < size && fresh.length < wanted; pass++) {
+        for (const ids of order) {
+          if (fresh.length >= wanted) break;
+          fresh.push(...take(ids, Math.min(3, wanted - fresh.length)));
+        }
+      }
+      const rest = take(known(), wanted - fresh.length);
+      const slots = [
+        ...missed.map(id => ({ id, kind: 'missed' })), ...due.map(id => ({ id, kind: 'known' })),
+        ...fresh.map(id => ({ id, kind: 'new' })), ...rest.map(id => ({ id, kind: 'known' })),
+        ...last.map(id => ({ id, kind: 'step-up' }))
+      ];
+      slotState.plan = { slots, missed: missed.length, known: due.length + last.length + rest.length, fresh: fresh.length };
+    }
+    // Every car in this part that is not yours yet comes before any that is, one body type after another.
+    function planFill() {
+      const wanted = pool.filter(item => !have(item.id));
+      const missed = shuffled(wanted.filter(i => record(i.id)?.missed)).sort((a, b) => record(a.id).due - record(b.id).due).slice(0, Math.min(4, size));
+      const used = new Set(missed.map(i => i.id));
+      const groups = new Map();
+      for (const item of shuffled(wanted.filter(i => !used.has(i.id))).sort((a, b) => tier(a) - tier(b))) {
+        if (!groups.has(item.family)) groups.set(item.family, []);
+        groups.get(item.family).push(item);
+      }
+      const fresh = [];
+      for (let pass = 0; pass < size && used.size < size; pass++) {
+        for (const list of groups.values()) if (list[pass] && used.size < size) { used.add(list[pass].id); fresh.push(list[pass]); }
+      }
+      const rest = shuffled(pool.filter(i => !used.has(i.id))).sort((a, b) => (record(a.id)?.due || 0) - (record(b.id)?.due || 0)).slice(0, size - used.size);
+      const slots = [...missed.map(i => ({ id: i.id, kind: 'missed' })), ...fresh.map(i => ({ id: i.id, kind: record(i.id) ? 'known' : 'new' })),
+        ...rest.map(i => ({ id: i.id, kind: record(i.id) ? 'known' : 'new' }))];
+      slotState.plan = { slots, missed: missed.length, known: rest.length, fresh: fresh.length };
+    }
+
+    function ask() {
+      const c = slotState.current;
+      const slot = c.slots[c.position];
+      const item = mode.item(slot.id);
+      const rec = record(slot.id);
+      const level = Math.min(top, rec ? rec.level : startLevel());
+      const built = typed ? { options: [], answer: null } : optionsFor(item, level, rec?.missed ? rec.lastPick : null);
+      c.question = { id: slot.id, kind: slot.kind, level, number: c.position + 1, ...built };
+    }
+
+    game.next = () => {
+      const p = slotState.plan;
+      // Planned before something was missed elsewhere: plan again so the miss is in.
+      const stale = p && (p.slots.some(x => !inPool.has(x.id)) || seenIds().filter(id => record(id).missed && !(fill && have(id))).slice(0, 4).some(id => !p.slots.some(x => x.id === id))
+        || fill && p.slots.some(x => x.kind === 'new' && have(x.id)));
+      if (!p || stale) planRound();
+      return slotState.plan;
+    };
+    game.stale = () => !slotState.current || slotState.current.slots.some(x => !mode.item(x.id));
+    game.start = () => {
+      game.next();
+      s.round += 1;
+      slotState.current = { slots: slotState.plan.slots.map(slot => ({ ...slot })), position: 0, answers: [], done: false };
+      slotState.plan = null;
+      ask();
+      return slotState.current.question;
+    };
+    game.question = () => slotState.current && !slotState.current.done ? slotState.current.question : null;
+    game.answered = () => slotState.current?.answers[slotState.current.position] || null;
+
+    // answer: an option key, typed text for typed modes, or null for "I don't know".
+    game.answer = answer => {
+      const c = slotState.current;
+      const q = c.question;
+      if (game.answered()) return game.answered();
+      const item = mode.item(q.id);
+      const correct = answer !== null && mode.check(item, answer, q);
+      const before = record(q.id);
+      const rec = s.items[q.id] = before || { seen: 0, right: 0, level: q.level, due: 0, missed: false, lastPick: null, close: false };
+      const wasMissed = rec.missed;
+      const hardest = typed || (top >= 2 && q.level >= top);
+      const picked = correct || answer === null ? null : typed ? mode.pick(item, answer) : answer;
+      rec.seen += 1;
+      s.recent = [...s.recent, correct].slice(-24);
+      const result = { id: q.id, correct, picked: typed ? picked : answer, typed: typed ? answer : null, answer: q.answer, options: q.options,
+        level: q.level, hardest, rematchWon: correct && wasMissed, stepUp: null, returns: null, partial: null };
+      if (!correct && answer !== null) result.partial = mode.partial(item, answer);
+      result.credit = mode.credit(item, result, q);
+
+      if (correct) {
+        rec.right += 1;
+        rec.missed = false;
+        rec.lastPick = null;
+        if (hardest) rec.close = true;
+        rec.level = Math.min(top, q.level + 1);
+        rec.due = s.round + gaps[Math.min(q.level, gaps.length - 1)];
+        if (rec.level > q.level) result.stepUp = mode.levels[rec.level];
+      } else {
+        rec.missed = true;
+        rec.lastPick = picked;
+        if (hardest) rec.close = false;
+        rec.level = Math.max(0, q.level - 1);
+        rec.due = s.round + 1;
+        // Swap it in for a later item, so the round stays the same length.
+        const later = c.slots.findIndex((slot, i) => i >= Math.max(c.position + 3, c.slots.length - 4) && !['rematch', 'step-up', 'missed'].includes(slot.kind));
+        if (later !== -1 && c.slots.filter(x => x.kind === 'rematch').length < 3 && !c.slots.slice(c.position + 1).some(x => x.id === q.id)) {
+          c.slots[later] = { id: q.id, kind: 'rematch' };
+          result.returns = 'this round';
+        } else result.returns = 'next round';
+      }
+      c.answers[c.position] = result;
+      return result;
+    };
+
+    // Moves on. Returns the next question, or null when the round is over.
+    game.advance = () => {
+      const c = slotState.current;
+      if (!game.answered()) return c.question;
+      if (c.position + 1 < c.slots.length) {
+        c.position += 1;
+        ask();
+        return c.question;
+      }
+      c.done = true;
+      return null;
+    };
+    game.pips = () => slotState.current.slots.map((slot, i) => {
+      const a = slotState.current.answers[i];
+      return a ? (a.correct ? 'right' : 'wrong') : i === slotState.current.position ? 'now' : 'ahead';
+    });
+    return game;
+  };
+  Shift.roundSize = roundSize;
+})(typeof window === 'undefined' ? globalThis : window);
