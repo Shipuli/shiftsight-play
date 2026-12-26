@@ -58,11 +58,10 @@
     { id: 'rank', title: '', body({ session }) {
       const rank = session.rank();
       const from = rank.ranks[rank.index][1];
-      const short = x => x < 10 ? (Math.floor(x * 10) / 10).toString() : num(Math.floor(x));
-      return `<p class="rank__label">Rank</p><h2 class="rank__name">${rank.name}</h2>
-        <p class="rank__next"><b class="num">${short(rank.percent)}%</b> of the whole game done. ${rank.next ? `${rank.next[0]} at ${rank.next[1]}%. Every car you name counts, and every page the other games fill in.` : 'You hold the top rank.'}</p>
-        ${rank.next ? meter((rank.percent - from) / (rank.next[1] - from), 'ink') : ''}
-        <ol class="ladder" aria-label="Ranks">${rank.ranks.map((r, i) => `<li class="${i < rank.index ? 'is-done' : i === rank.index ? 'is-now' : ''}"><i></i><span>${r[0]}</span></li>`).join('')}</ol>`;
+      return `<p class="rank__label">Rank ${rank.index + 1} of ${rank.ranks.length}</p><h2 class="rank__name">${rank.name}</h2>
+        <p class="rank__next"><b class="num">${num(rank.done)}</b> ${rank.done === 1 ? 'fact' : 'facts'} filled in. ${rank.next ? `${rank.next[0]} at ${num(rank.next[1])}. A car you name gives two, and the other games fill in the rest.` : 'You hold the top rank. More come as cars are added.'}</p>
+        ${rank.next ? meter(Math.max(0, rank.done - from) / (rank.next[1] - from), 'ink') : ''}
+        <ol class="ladder" aria-label="Ranks">${rank.ranks.map((r, i) => `<li class="${i < rank.index ? 'is-done' : i === rank.index ? 'is-now' : ''}"><span>${r[0]}</span><b class="num">${num(r[1])}</b></li>`).join('')}</ol>`;
     } },
     { id: 'know', title: 'Your library', body({ session, ids }) {
       const lib = session.library();

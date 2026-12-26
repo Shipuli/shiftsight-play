@@ -2,8 +2,19 @@
 // state: { v, seed, mode, set, introSeen, seq, modes, know: {car: {part: bool}}, log, mix, won, name }
 (root => {
   const Shift = root.Shift;
-  // Rank, and the percent of the whole game it takes (library.progress).
-  const ranks = [['Rookie', 0], ['Spotter', 1], ['Scout', 4], ['Specialist', 10], ['Expert', 20], ['Master', 35], ['Champion', 55], ['Legend', 75]];
+  // Rank, and how many facts it takes: every part of every car's page is one (library.progress). The numbers are fixed,
+  // so new cars never push anybody down. Do not change them once players have them.
+  const LADDER = [['Rookie', 0], ['Spotter', 40], ['Scout', 160], ['Tracker', 280], ['Specialist', 410], ['Connoisseur', 600], ['Expert', 820],
+    ['Veteran', 1100], ['Master', 1400], ['Grandmaster', 1800], ['Champion', 2250], ['Virtuoso', 2850], ['Legend', 3500]];
+  // Above those, one more for every STEP facts, by itself, as far as REACH of the whole game goes: more cars, more ranks.
+  const ABOVE = ['Icon', 'Titan', 'Immortal'], STEP = 400, REACH = .75;
+  Shift.ranks = total => {
+    const out = [...LADDER], last = LADDER.at(-1)[1];
+    for (let n = 1; last + n * STEP <= total * REACH; n++) out.push([ABOVE[n - 1] || `${ABOVE.at(-1)} ${n - ABOVE.length + 1}`, last + n * STEP]);
+    return out;
+  };
+  // Saves from before kept the place on this list instead of the name.
+  const FORMER = ['Rookie', 'Spotter', 'Scout', 'Specialist', 'Expert', 'Master', 'Champion', 'Legend'];
   const fresh = seed => ({ v: 2, seed, mode: Shift.modes[0].id, set: 'all', introSeen: false, seq: 0, modes: {}, know: {}, log: [], mix: {}, won: 0, name: '' });
 
   Shift.createSession = (state, seed = Math.floor(Math.random() * 2 ** 31)) => {
@@ -183,10 +194,12 @@
 
     // Told apart up close, or typed.
     session.hard = () => Shift.collections().reduce((sum, c) => sum + [...session.statuses(c.id).values()].filter(v => v === 'close').length, 0);
+    const toldRank = () => typeof s.told?.rank === 'number' ? FORMER[s.told.rank] : s.told?.rank;
     session.rank = (lib = session.library()) => {
-      const percent = lib.progress().share * 100;
-      const i = ranks.reduce((best, r, n) => percent >= r[1] ? n : best, 0);
-      return { percent, index: i, name: ranks[i][0], ranks, next: ranks[i + 1] || null };
+      const { done, total } = lib.progress(), ranks = Shift.ranks(total);
+      // A rank once told is kept.
+      const i = Math.max(ranks.findIndex(r => r[0] === toldRank()), ranks.reduce((best, r, n) => done >= r[1] ? n : best, 0));
+      return { done, total, index: i, name: ranks[i][0], ranks, next: ranks[i + 1] || null };
     };
 
     session.modeStats = mode => {
@@ -202,9 +215,10 @@
     // What is new since it was last told: a higher rank, achievements. Told once, at the end of a round.
     session.unlocks = () => {
       const rank = session.rank(), got = session.achievements().filter(a => a.got), told = s.told;
-      s.told = { rank: Math.max(rank.index, told?.rank || 0), got: [...new Set([...(told?.got || []), ...got.map(a => a.name)])] };
+      const before = Math.max(0, rank.ranks.findIndex(r => r[0] === toldRank()));
+      s.told = { rank: rank.name, got: [...new Set([...(told?.got || []), ...got.map(a => a.name)])] };
       if (!told) return null;
-      const out = { rank: rank.index > told.rank ? { from: told.rank, to: rank.index } : null,
+      const out = { rank: rank.index > before ? { from: before, to: rank.index } : null,
         got: got.filter(a => !told.got.includes(a.name)).map(({ name, text }) => ({ name, text })) };
       return out.rank || out.got.length ? out : null;
     };

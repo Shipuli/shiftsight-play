@@ -267,12 +267,14 @@
   function moment(app, { rank, got }, live) {
     const now = app.session.rank(), names = now.ranks.map(r => r[0]);
     const next = rank && now.ranks[rank.to + 1];
+    // Eight keys fit, whatever the number of ranks: those around the new one.
+    const first = rank ? Math.max(0, Math.min(rank.to - 4, names.length - 8)) : 0;
     const shown = got.slice(0, rank ? 4 : 6), more = got.length - shown.length;
     return `<div class="moment${live ? ' is-live' : ''}" role="dialog" aria-modal="true" aria-label="${rank ? `New rank: ${names[rank.to]}` : 'New achievements'}">
       <div class="moment__in">${rank ? `<section class="moment__rank"><p class="moment__over">New rank</p>
           <div class="moment__names"><span class="moment__was" aria-hidden="true">${names[rank.from]}</span><h2 class="moment__now">${names[rank.to]}</h2></div>
-          <ol class="moment__keys" aria-hidden="true">${names.map((_, i) => `<li class="${i > rank.from && i <= rank.to ? 'is-new' : i <= rank.from ? 'is-had' : ''}" style="--i:${i}">${i + 1}</li>`).join('')}</ol>
-          <p class="moment__next">${next ? `${next[0]} at ${next[1]}% of the whole game.` : 'The top. There is nothing above this.'}</p></section>` : ''}
+          <ol class="moment__keys" aria-hidden="true">${names.map((_, i) => i).slice(first, first + 8).map(i => `<li class="${i > rank.from && i <= rank.to ? 'is-new' : i <= rank.from ? 'is-had' : ''}" style="--i:${i - first}">${i + 1}</li>`).join('')}</ol>
+          <p class="moment__next">${next ? `${next[0]} at ${num(next[1])} facts. You have ${num(now.done)}.` : 'The top, until more cars come.'}</p></section>` : ''}
         ${shown.length ? `<section class="moment__got${shown.length > 3 ? ' moment__got--many' : ''}" style="--at:${rank ? 1500 : 250}ms"><p class="moment__over">${got.length === 1 ? 'Achievement' : `${num(got.length)} achievements`}</p>
           ${shown.map((a, i) => `<div class="award" style="--i:${i}"><span class="award__key">${icon('check')}</span><span><h3 class="award__name">${esc(a.name)}</h3><p class="award__text">${esc(a.text)}</p></span></div>`).join('')}
           ${more ? `<p class="moment__more">And ${num(more)} more, in your stats.</p>` : ''}</section>` : ''}</div>
