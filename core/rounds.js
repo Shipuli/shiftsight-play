@@ -1,6 +1,6 @@
 // Round logic for any mode and set. No DOM, no storage. Same rules as ../../shared/game.js: each item has a level
 // that sets how close its wrong options are; a right answer moves it up and spaces it out, a wrong one moves it
-// down and brings it back once later in the round, or a few rounds on. Cars seen lately, as a question or as a wrong
+// down and brings it back a few rounds on. A car is asked about once in a round. Cars seen lately, as a question or as a wrong
 // answer, wait their turn while there are others. Missed again and again, a car waits longer
 // each time, so a few hard cars never take over the rounds.
 (root => {
@@ -16,7 +16,7 @@
   const Shift = root.Shift;
   const roundSize = 12;
   const gaps = [5, 12, 30];
-  const again = { missed: 2, known: 2, rematch: 1 }; // the most repeats of each kind in one round
+  const again = { missed: 2, known: 2 }; // the most repeats of each kind in one round
   const missGaps = [2, 4, 8]; // rounds until a missed car returns, by how many times in a row it was missed
   const FULL = 600; // right answers in one game after which every question is as hard as it gets (60% of a small game)
   const memory = 120; // names shown lately, so wrong options take turns
@@ -54,7 +54,9 @@
     const seenIds = () => Object.keys(s.items).filter(id => inPool.has(id));
     // A missed car whose wait is over by the next round, longest waiting first.
     const waiting = id => record(id)?.missed && record(id).due > s.round + 1;
-    const dueMisses = ids => ids.filter(id => record(id)?.missed && !waiting(id)).sort((a, b) => record(a).due - record(b).due).slice(0, Math.min(again.missed, size));
+    const carOf = id => { const item = mode.item(id); return item.carId || item.car.key || id; };
+    const onePerCar = ids => { const had = new Set(); return ids.filter(id => !had.has(carOf(id)) && had.add(carOf(id))); };
+    const dueMisses = ids => onePerCar(ids.filter(id => record(id)?.missed && !waiting(id)).sort((a, b) => record(a).due - record(b).due)).slice(0, Math.min(again.missed, size));
 
     // How hard the player should have it, 0 to 2, growing with what they know: quickly at first, then slowly. What was
     // got right in this game counts most; cars named elsewhere give a head start of at most halfway. A good run asks
@@ -98,7 +100,15 @@
         candidates = candidates.concat(outside.slice(0, 40));
       }
       if (mode.build) {
-        const built = mode.build(item, level, { candidates, shuffled, mustInclude, skill: skill() });
+        // Two cars side by side are both asked about: neither comes back in another pair of the round.
+        let busy = new Set();
+        if (mode.answerType === 'photo' && slotState.current) {
+          const c = slotState.current;
+          busy = new Set([...c.slots.filter(x => x.id !== item.id).map(x => carOf(x.id)), ...c.answers.flatMap(a => a?.options || [])]);
+          const free = candidates.filter(o => !busy.has(carOf(o.id)));
+          if (free.length > want * 2) candidates = free;
+        }
+        const built = mode.build(item, level, { candidates, busy, shuffled, mustInclude, skill: skill() });
         return { answer: built.answer, options: shuffled(built.options) };
       }
       const correct = mode.answerKey(item);
@@ -133,7 +143,17 @@
       if (fill) return planFill();
       const missed = dueMisses(seenIds());
       const used = new Set(missed);
-      const take = (ids, count) => ids.filter(id => !used.has(id)).slice(0, Math.max(0, count)).map(id => (used.add(id), id));
+      const cars = new Set(missed.map(carOf));
+      // One question about a car in a round. Only a part too small for that asks a second one about some.
+      const take = (ids, count, again = false) => {
+        const got = [];
+        for (const id of ids) {
+          if (got.length >= count) break;
+          if (used.has(id) || !again && cars.has(carOf(id))) continue;
+          used.add(id); cars.add(carOf(id)); got.push(id);
+        }
+        return got;
+      };
       const known = () => shuffled(seenIds().filter(id => !record(id).missed)).sort((a, b) => record(a).due - record(b).due);
       const due = take(known().filter(id => record(id).due <= s.round + 1), Math.min(again.known - 1, size - used.size));
       const last = take(known().filter(id => record(id).level > 0 && record(id).due <= s.round + 1), Math.min(1, size - used.size));
@@ -146,7 +166,9 @@
       const wanted = size - missed.length - due.length - last.length;
       // Only the familiar ones while they last.
       let open = reach();
-      while (open < LAST && unseen.filter(i => tier(i) <= open && !used.has(i.id)).length < wanted - fresh.length) open++;
+      // Cars left up to a tier. The last tier opens only when there are no questions left at all.
+      const leftAt = t => { const left = unseen.filter(i => tier(i) <= t && !used.has(i.id) && !cars.has(carOf(i.id))); return t < LAST - 1 ? onePerCar(left.map(i => i.id)).length : left.length; };
+      while (open < LAST && leftAt(open) < wanted - fresh.length) open++;
       unseen = unseen.filter(i => tier(i) <= open);
       // A car asked lately in another game, or a second photo of a car already dealt, waits.
       const recent = new Set(lately), models = new Set([...used].map(id => mode.item(id).car.key));
@@ -168,6 +190,9 @@
       }
       // Nothing new left: what was seen longest ago, and only then a missed car before its time.
       const rest = take([...known(), ...seenIds().filter(waiting)], wanted - fresh.length);
+      const short = () => wanted - fresh.length - rest.length;
+      if (short() > 0) fresh.push(...take(shuffled(pool.filter(i => !record(i.id)).map(i => i.id)), short(), true));
+      if (short() > 0) rest.push(...take([...known(), ...seenIds()], short(), true));
       // Cars met before are spread over the round, after a new one where there is one.
       const news = fresh.map(id => ({ id, kind: 'new' }));
       const seen = shuffled([...missed.map(id => ({ id, kind: 'missed' })), ...due.map(id => ({ id, kind: 'known' })), ...rest.map(id => ({ id, kind: 'known' }))]);
@@ -244,7 +269,7 @@
       if (lately.length > 60) lately.splice(0, lately.length - 60);
       s.recent = [...s.recent, correct].slice(-24);
       const result = { id: q.id, correct, picked: typed ? picked : answer, typed: typed ? answer : null, answer: q.answer, options: q.options,
-        level: q.level, hardest, rematchWon: correct && wasMissed, stepUp: null, returns: null, partial: null };
+        level: q.level, hardest, rematchWon: correct && wasMissed, stepUp: null, partial: null };
       if (!correct && answer !== null) result.partial = mode.partial(item, answer);
       result.credit = mode.credit(item, result, q);
 
@@ -264,12 +289,6 @@
         rec.level = Math.max(0, q.level - 1);
         rec.misses = (rec.misses || 0) + 1;
         rec.due = s.round + missGaps[Math.min(rec.misses, missGaps.length) - 1];
-        // Swap it in for a later item, so the round stays the same length.
-        const later = c.slots.findIndex((slot, i) => i >= Math.max(c.position + 3, c.slots.length - 4) && !['rematch', 'step-up', 'missed'].includes(slot.kind));
-        if (later !== -1 && c.slots.filter(x => x.kind === 'rematch').length < again.rematch && !c.slots.slice(c.position + 1).some(x => x.id === q.id)) {
-          c.slots[later] = { id: q.id, kind: 'rematch' };
-          result.returns = 'this round';
-        } else result.returns = 'later round';
       }
       c.answers[c.position] = result;
       return result;

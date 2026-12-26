@@ -99,7 +99,7 @@
     const item = mode.item(q.id);
     const prompt = mode.prompt(item);
     const ask = mode.ask(item, q.level, q.kind);
-    const again = q.kind === 'rematch' || q.kind === 'missed';
+    const again = q.kind === 'missed';
     const status = !app.session.state.log.length && !g.current.position ? 'Question 1 of your first round' : again ? 'This one got past you' : q.kind === 'new' ? 'New to you' : 'You have seen this one';
     const typed = mode.answerType === 'typed';
     const duo = mode.answerType === 'photo';

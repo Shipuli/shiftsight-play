@@ -87,14 +87,14 @@
     collection: { id: 'versus', noun: ['matchup', 'matchups'], can: 'you can call' },
     promptType: 'none', answerType: 'photo', optionCount: 2, levels: ['Wide apart', 'Closer', 'Close'],
     items: () => itemsFor((fact, value) => fact.compare && cars().some(o => { const v = valueOf(fact, o); return v && (Shift.beats(fact, value, v, fact.compare.gaps.at(-1)) || Shift.beats(fact, v, value, fact.compare.gaps.at(-1))); })),
-    build(item, level, { candidates, shuffled }) {
+    build(item, level, { candidates, busy, shuffled }) {
       const fact = factOf(item);
       const near = new Set(candidates.map(i => i.carId));
       let found = [];
       for (let l = level; l < fact.compare.gaps.length && !found.length; l++) {
         const all = rivals(item, fact.compare.gaps[l]);
         found = all.filter(x => near.has(x.o.id));
-        if (!found.length && l === fact.compare.gaps.length - 1) found = all;
+        if (!found.length && l === fact.compare.gaps.length - 1) { found = all.filter(x => !busy.has(x.o.id)); if (!found.length) found = all; }
       }
       // At the closer levels the rival is one the gap only just separates.
       const gapTo = x => Math.abs((x.value.min + x.value.max) - (item.value.min + item.value.max));
