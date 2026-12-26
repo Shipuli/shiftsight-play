@@ -50,105 +50,96 @@
     };
     return `<figure class="chart" role="img" aria-label="Cars in your library after each round, from ${rounds[0].named[id]} to ${last.named[id]}">
       <div class="chart__plot" style="--n:${rounds.length}"><span class="chart__grid" style="--at:1"><b>${top}</b></span><span class="chart__grid" style="--at:.5"><b>${Math.round(top / 2)}</b></span>${rounds.map(col).join('')}</div>
-      <figcaption class="chart__cap"><span>Round ${log.length - rounds.length + 1}</span><span>Round ${log.length}</span></figcaption>
-      <p class="chart__key"><i class="sw sw--model"></i>Cars in your library ${figure(last.named[id] || 0)}</p></figure>`;
+      <figcaption class="chart__cap"><span>Round ${log.length - rounds.length + 1}</span><span>Round ${log.length}</span></figcaption></figure>`;
   }
 
-  const statBlocks = [
-    { id: 'rank', title: '', body({ session }) {
-      const rank = session.rank();
-      const from = rank.ranks[rank.index][1];
-      return `<p class="rank__label">Rank ${rank.index + 1} of ${rank.ranks.length}</p><h2 class="rank__name">${rank.name}</h2>
-        <p class="rank__next"><b class="num">${num(rank.done)}</b> ${rank.done === 1 ? 'fact' : 'facts'} filled in. ${rank.next ? `${rank.next[0]} at ${num(rank.next[1])}. A car you name gives two, and the other games fill in the rest.` : 'You hold the top rank. More come as cars are added.'}</p>
-        ${rank.next ? meter(Math.max(0, rank.done - from) / (rank.next[1] - from), 'ink') : ''}
-        <ol class="ladder" aria-label="Ranks">${rank.ranks.map((r, i) => `<li class="${i < rank.index ? 'is-done' : i === rank.index ? 'is-now' : ''}"><span>${r[0]}</span><b class="num">${num(r[1])}</b></li>`).join('')}</ol>`;
+  // The whole game as one ring: every fact there is, and in the colour of its kind what is filled in.
+  const KINDS = [['name', 'Names', 'model'], ['maker', 'Makers', 'maker'], ['engine', 'Engines', 'engine'], ['facts', 'Other facts', 'facts']];
+  function kinds(lib) {
+    const out = KINDS.map(([id, text, part]) => ({ id, text, part, have: 0, of: 0 }));
+    for (const c of lib.cars) for (const p of lib.parts(c.id)) { const k = out.find(x => x.id === p.id); if (k) { k.of++; if (p.filled) k.have++; } }
+    return out;
+  }
+  function dial(list) {
+    const total = list.reduce((n, k) => n + k.of, 0), done = list.reduce((n, k) => n + k.have, 0), share = total ? done / total * 100 : 0;
+    let at = 0;
+    const arcs = list.map(k => { const v = k.have / total * 100, arc = v ? `<circle class="dial__arc arc--${k.part}" r="52" cx="60" cy="60" pathLength="100" stroke-dasharray="${Math.max(.6, v).toFixed(2)} 100" stroke-dashoffset="${(-at).toFixed(2)}"/>` : ''; at += v; return arc; }).join('');
+    const text = share && share < 10 ? Number(share.toFixed(1)) : Math.floor(share);
+    return `<div class="dial" role="img" aria-label="${text}% of the whole game filled in"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="dial__rail" r="52" cx="60" cy="60"/>${arcs}</svg>
+      <p class="dial__text"><b class="num">${text}<span class="unit">%</span></b><span>of the game</span></p></div>`;
+  }
+
+  // An achievement: its ring fills as it comes closer, and is solid once earned.
+  const feat = a => `<li class="feat${a.got ? ' is-got' : ''}"><span class="feat__ring" style="--v:${(a.have / a.need).toFixed(3)}" aria-hidden="true">${a.got ? icon('check') : ''}</span>
+    <span class="feat__main"><span class="feat__name">${esc(a.name)}</span><span class="feat__text">${esc(a.text)}</span></span>
+    <span class="feat__num">${a.got ? '<span class="sr">Earned</span>' : figure(a.have, 'of ' + num(a.need))}</span></li>`;
+  const share = a => a.have / a.need;
+  const toTab = (id, text) => `<button type="button" class="block__link" data-act="stat-tab" data-tab="${id}">${text}</button>`;
+
+  const tabs = [
+    { id: 'overview', name: 'Overview', body({ session, lib }) {
+      const s = session.state, rank = session.rank(), from = rank.ranks[rank.index][1];
+      const list = kinds(lib), n = lib.count();
+      const all = Shift.modes.map(m => session.modeStats(m)), answered = all.reduce((x, m) => x + m.answered, 0), right = all.reduce((x, m) => x + m.right, 0);
+      const got = session.achievements();
+      // The nearest one of three different kinds.
+      const seen = new Set();
+      const next = got.filter(a => !a.got).sort((a, b) => share(b) - share(a)).filter(a => !seen.has(a.group) && seen.add(a.group)).slice(0, 3);
+      const facts = [[num(s.log.length), s.log.length === 1 ? 'round' : 'rounds'], [answered ? `${percent(right, answered)}%` : '0%', 'right'], [num(s.bestCombo || 0), 'best run'], [num(n.complete), n.complete === 1 ? 'car at 100%' : 'cars at 100%']];
+      return `<section class="block progress">${dial(list)}
+          <div class="progress__rank"><p class="rank__label">Rank ${rank.index + 1} of ${rank.ranks.length}</p><h2 class="rank__name${rank.name.length > 9 ? ' rank__name--long' : ''}">${esc(rank.name)}</h2>
+            ${rank.next ? `${meter(Math.max(0, rank.done - from) / (rank.next[1] - from), 'ink')}<p class="rank__next">${count(Math.max(1, rank.next[1] - rank.done), ['fact', 'facts'])} to ${esc(rank.next[0])}</p>` : '<p class="rank__next">The top rank. More come as cars are added.</p>'}</div>
+          <ul class="progress__kinds">${list.map(k => `<li class="know--${k.part}"><span class="progress__kind">${k.text}</span><span class="progress__num">${figure(k.have, 'of ' + num(k.of))}</span>${meter(k.of ? k.have / k.of : 0, k.part)}</li>`).join('')}</ul></section>
+        <ul class="tally">${facts.map(([v, t]) => `<li><b class="num">${v}</b><span>${t}</span></li>`).join('')}</ul>
+        ${statBlock('next', 'Achievements', `<p class="block__note">${num(got.filter(a => a.got).length)} of ${num(got.length)} earned.${next.length ? ' Closest now:' : ''}</p><ul class="feats">${next.map(feat).join('')}</ul>`, toTab('achievements', 'See all'))}
+        ${s.log.length ? `<section class="block block--card">${key('card', 'Your player card', { kind: 'key--quiet' })}</section>` : ''}`;
     } },
-    { id: 'know', title: 'Your library', body({ session, ids }) {
-      const lib = session.library();
-      const cars = ids ? lib.cars.filter(c => ids.has(c.id)) : lib.cars;
-      const n = lib.count(cars);
-      const rows = [['name', 'Named from a photo', 'model'], ['maker', 'Maker filled in', 'maker'], ['engine', 'Engine filled in', 'engine'], ['facts', 'Other facts filled in', 'facts']].map(([id, text, part]) => {
-        const all = cars.map(c => lib.parts(c.id).find(p => p.id === id)).filter(Boolean);
-        return [text, part, all.filter(p => p.filled).length, all.length];
-      }).concat([['Complete', 'model', n.complete, cars.filter(c => lib.canComplete(c.id)).length]]);
-      return `<p class="big"><span class="big__num num">${num(n.in)}</span> <span>of ${num(n.total)} cars in your library</span></p>
-        <ul class="knows">${rows.map(([text, part, have, of]) => `<li class="know know--${part}"><span class="know__label">${text}</span>${meter(of ? have / of : 0, part)}<span class="know__num">${figure(have, 'of ' + num(of))}</span></li>`).join('')}</ul>`;
+    { id: 'achievements', name: 'Achievements', body({ session }) {
+      const list = session.achievements(), got = list.filter(a => a.got).length, rank = session.rank();
+      return `<section class="block"><p class="big"><span class="big__num num">${num(got)}</span> <span>of ${num(list.length)} earned</span></p>${meter(got / list.length)}</section>
+        ${statBlock('rank', 'Ranks', `<ol class="ladder" tabindex="0" aria-label="Ranks, by facts filled in">${rank.ranks.map((r, i) => `<li class="${i < rank.index ? 'is-done' : i === rank.index ? 'is-now' : ''}"><span>${esc(r[0])}</span><b class="num">${num(r[1])}</b></li>`).join('')}</ol>`, `${num(rank.done)} ${rank.done === 1 ? 'fact' : 'facts'} filled in`)}
+        <div class="feat-groups">${[...new Set(list.map(a => a.group))].map(g => {
+          const of = list.filter(a => a.group === g);
+          return statBlock('feats', g, `<ul class="feats">${[...of].sort((a, b) => b.got - a.got || (a.got ? 0 : share(b) - share(a))).map(feat).join('')}</ul>`, `${of.filter(a => a.got).length} of ${of.length}`);
+        }).join('')}</div>`;
     } },
-    { id: 'growth', title: 'Growth', aside: ({ session }) => count(session.state.log.length, ['round', 'rounds']), show: ({ session }) => session.state.log.length > 1,
-      body: ({ session }) => chart(session.state.log, Shift.collections()[0].id) },
-    { id: 'garage', title: 'Your cars', body({ session, ids }) {
-      const main = Shift.collections()[0];
-      const mode = Shift.widest(main.modes);
-      const lib = session.library();
+    { id: 'cars', name: 'Cars', body({ session, app, lib }) {
+      const n = lib.count(), log = session.state.log;
+      const types = lib.groups('type').sort((a, b) => b.in - a.in || b.met - a.met || a.label.localeCompare(b.label));
+      const shown = app.showAll.types ? types : types.slice(0, 6);
       const statusOf = id => ({ in: 'named', met: 'missed' })[lib.state(id)] || 'unmet';
-      const groups = new Map();
-      for (const item of mode.items()) {
-        if (ids && !ids.has(item.id)) continue;
-        if (!groups.has(item.group)) groups.set(item.group, []);
-        groups.get(item.group).push({ id: item.id, label: mode.cell(item).label, photo: mode.cell(item).photo, status: statusOf(item.id) });
-      }
-      const rows = [...groups].map(([name, entries]) => ({ name, entries, seen: entries.filter(e => e.status !== 'unmet').length }))
-        .sort((a, b) => b.seen - a.seen || a.name.localeCompare(b.name));
-      return `<div class="garage">${rows.slice(0, 8).map(r => garageRow(r.name, r.entries, { act: 'car', attrs: e => `data-id="${esc(e.id)}"` })).join('')}</div>
-        <p class="legend"><span><i class="lg lg--known"></i>In your library</span><span><i class="lg lg--met"></i>Met, not yet named</span></p>
-        ${key('library', 'Open your library', { kind: 'key--quiet' })}`;
+      const all = session.mixups().filter(pictured), pairs = all.slice(0, app.showAll.mixups ? 60 : 4);
+      return `<section class="block"><p class="big"><span class="big__num num">${num(n.in)}</span> <span>of ${num(n.total)} cars in your library</span></p>
+          ${log.length > 1 ? chart(log, Shift.collections()[0].id) : meter(n.in / n.total)}</section>
+        ${statBlock('mixups', 'Pairs you mix up', pairs.length ? `<ul class="rows">${pairs.map(p => {
+          const { picked, actual } = pairSides(p);
+          return listRow({ label: pairName(p), note: times(p), thumbs: thumbs(picked, actual), act: 'pair', attrs: `data-pair="${esc([p.collection, p.id, p.picked].join('|'))}"`, value: p.solved ? mark('right') : icon('next') });
+        }).join('')}</ul>${all.length > pairs.length ? button('more', 'Show all pairs', { kind: 'skip', attrs: 'data-block="mixups"' }) : ''}` : '<p class="block__note">None yet. When you pick one car for another, the two show up here side by side.</p>')}
+        ${statBlock('garage', 'By body type', `<div class="garage">${shown.map(g => garageRow(g.label, g.cars.map(c => ({ id: c.id, label: c.name, photo: c, status: statusOf(c.id) })), { act: 'car', attrs: e => `data-id="${esc(e.id)}"`,
+            head: `<button type="button" class="garage__open" data-act="lib-group" data-group="${esc(g.id)}">${esc(g.label)}${icon('next')}</button>` })).join('')}</div>
+          <p class="legend"><span><i class="lg lg--known"></i>In your library</span><span><i class="lg lg--met"></i>Met, not yet named</span></p>
+          ${types.length > shown.length ? button('more', `Show all ${types.length} body types`, { kind: 'skip', attrs: 'data-block="types"' }) : ''}`)}`;
     } },
-    { id: 'mixups', title: 'Pairs you mix up', body({ session, app }) {
-      const all = session.mixups().filter(pictured);
-      const pairs = all.slice(0, app.showAll.mixups ? 60 : 6);
-      if (!pairs.length) return session.state.log.length ? '<p class="block__note">No mix-ups yet. When you pick one for another, the two show up here side by side.</p>'
-        : '<p class="block__note">Play a round. When you pick one car for another, the pair shows up here to compare.</p>';
-      return `<ul class="rows">${pairs.map(p => {
-        const { picked, actual } = pairSides(p);
-        return listRow({ label: pairName(p), note: times(p), thumbs: thumbs(picked, actual), act: 'pair',
-          attrs: `data-pair="${esc([p.collection, p.id, p.picked].join('|'))}"`, value: p.solved ? mark('right') : icon('next') });
-      }).join('')}</ul>${all.length > pairs.length ? button('more', 'Show all pairs', { kind: 'skip', attrs: 'data-block="mixups"' }) : ''}`;
-    } },
-    { id: 'types', title: 'By body type', show: ({ session }) => session.state.log.length > 0, body({ session, ids }) {
-      const lib = session.library();
-      const rows = lib.groups('type').map(g => ({ ...g, ...(ids ? lib.count(g.cars.filter(c => ids.has(c.id))) : {}) })).filter(g => g.total);
-      return `<ul class="rows rows-grid">${rows.sort((a, b) => b.in / b.total - a.in / a.total).map(g =>
-        listRow({ label: g.label, value: figure(g.in, 'of ' + num(g.total)), share: g.in / g.total, part: 'model', act: 'lib-group', attrs: `data-group="${esc(g.id)}"` })).join('')}</ul>`;
-    } },
-    { id: 'modes', title: 'By mode', show: ({ session }) => session.state.log.length > 0, body({ session }) {
-      return `<ul class="rows rows-grid">${Shift.modes.map(m => {
-        const x = session.modeStats(m);
-        return listRow({ label: m.name, part: partOf(m), share: x.answered ? x.right / x.answered : null, value: x.answered ? figure(percent(x.right, x.answered), '%') : '',
-          note: x.answered ? [`${num(x.named)} of ${num(x.total)} ${m.collection.can}`, x.best && `best round ${x.best.score} of ${x.best.total}`, count(x.rounds.length, ['round', 'rounds'])].filter(Boolean).join(', ') : 'Not tried yet' });
-      }).join('')}</ul>${Shift.modes.map(m => {
-        const words = session.mixups().filter(p => p.mode === m.id && !p.solved && !pictured(p)).slice(0, 3);
-        return words.length ? `<h3 class="block__sub">${esc(m.name)} mix-ups</h3>
-          <ul class="rows rows-grid">${words.map(p => listRow({ label: pairName(p), note: times(p) })).join('')}</ul>` : '';
-      }).join('')}`;
-    } },
-    { id: 'recent', title: 'Recent rounds', show: ({ session }) => session.state.log.length > 0, body({ session, app }) {
-      const log = session.state.log;
-      return `<ul class="rows">${log.slice(app.showAll.recent ? -40 : -5).map((r, i, list) => listRow({ label: Shift.byId(r.mode)?.name || r.mode, part: Shift.byId(r.mode) ? partOf(Shift.byId(r.mode)) : 'facts',
-        note: `Round ${log.length - list.length + i + 1}${r.set && r.set !== 'all' ? `, ${Shift.setById(r.set).name}` : ''}`, value: figure(r.score, 'of ' + r.total), share: r.score / r.total })).reverse().join('')}</ul>
-        ${log.length > 5 && !app.showAll.recent ? button('more', 'Show more rounds', { kind: 'skip', attrs: 'data-block="recent"' }) : ''}`;
-    } },
-    { id: 'achievements', title: 'Achievements', aside: ({ session }) => { const list = session.achievements(); return `${list.filter(a => a.got).length} of ${list.length}`; }, body({ session, app }) {
-      const list = session.achievements();
-      // What is earned, and the nearest one left in each group; the rest on request.
-      const next = g => list.filter(a => a.group === g && !a.got).sort((a, b) => b.have / b.need - a.have / a.need)[0];
-      const shown = app.showAll.achievements ? list : session.state.log.length ? list.filter(a => a.got || a === next(a.group)) : list.slice(0, 2);
-      return [...new Set(shown.map(a => a.group))].map(g => `<h3 class="block__sub">${g}</h3><ul class="rows rows-grid">${shown.filter(a => a.group === g).map(a =>
-        listRow({ label: a.name, note: a.text, part: 'ink', share: a.got ? null : a.have / a.need, value: a.got ? mark('right') + '<span class="sr">earned</span>' : figure(a.have, 'of ' + num(a.need)) })).join('')}</ul>`).join('') + (shown.length < list.length ? button('more', 'Show all achievements', { kind: 'skip', attrs: 'data-block="achievements"' }) : '');
-    } },
-    { id: 'card', title: '', show: ({ session }) => session.state.log.length > 0, body: () => key('card', 'Your player card') }
+    { id: 'games', name: 'Games', body({ session, app }) {
+      const log = session.state.log, recent = log.slice(app.showAll.recent ? -40 : -8);
+      const words = session.mixups().filter(p => !p.solved && !pictured(p)).slice(0, 5);
+      return `${statBlock('modes', 'Every game', `<ul class="rows rows-grid">${Shift.modes.map(m => {
+          const x = session.modeStats(m);
+          return listRow({ label: m.name, part: partOf(m), share: x.named / x.total, value: figure(x.named, 'of ' + num(x.total)),
+            note: x.answered ? [`${percent(x.right, x.answered)}% right`, x.rounds.length && count(x.rounds.length, ['round', 'rounds']), x.best && `best ${x.best.score} of ${x.best.total}`].filter(Boolean).join(', ') : 'Not tried yet' });
+        }).join('')}</ul>`)}
+        ${statBlock('recent', 'Recent rounds', log.length ? `<ul class="rows rows-grid">${recent.map((r, i) => { const m = Shift.byId(r.mode); return listRow({ label: m?.name || r.mode, part: m ? partOf(m) : 'facts',
+          note: `Round ${log.length - recent.length + i + 1}${r.set && r.set !== 'all' ? `, ${Shift.setById(r.set).name}` : ''}`, value: figure(r.score, 'of ' + r.total), share: r.score / r.total }); }).reverse().join('')}</ul>
+          ${log.length > recent.length && !app.showAll.recent ? button('more', 'Show more rounds', { kind: 'skip', attrs: 'data-block="recent"' }) : ''}` : '<p class="block__note">Your rounds show up here once you have played one.</p>')}
+        ${words.length ? statBlock('words', 'Answers you mix up', `<ul class="rows rows-grid">${words.map(p => listRow({ label: pairName(p), note: `${Shift.byId(p.mode).name}. ${times(p)}` })).join('')}</ul>`) : ''}`;
+    } }
   ];
 
   function stats(app) {
-    const session = app.session;
-    const setId = app.statSet;
-    const main = Shift.collections()[0];
-    const ids = setId === 'all' ? null : new Set(Shift.pool(Shift.widest(main.modes), setId).map(i => i.id));
-    const ctx = { app, session, ids };
+    const tab = tabs.find(t => t.id === app.statTab) || tabs[0];
     return `${head('Stats')}
-      <div class="page page-stats">
-        ${session.state.log.length ? `<label class="field field-inline"><span>Cars</span><select data-change="statset">${setOptions(Shift.widest(main.modes), setId)}</select></label>` : ''}
-        ${statBlocks.filter(b => !b.show || b.show(ctx)).map(b => statBlock(b.id, b.title, b.body(ctx), b.aside ? b.aside(ctx) : '')).join('')}
-      </div>`;
+      <div class="tabs"><div class="seg" role="tablist" aria-label="Stats">${tabs.map(t => `<button type="button" role="tab" id="tab-${t.id}" aria-controls="tab-panel" aria-selected="${t === tab}" tabindex="${t === tab ? 0 : -1}" data-act="stat-tab" data-tab="${t.id}">${t.name}</button>`).join('')}</div></div>
+      <div class="page page-stats page-stats--${tab.id}" id="tab-panel" role="tabpanel" aria-labelledby="tab-${tab.id}">${tab.body({ app, session: app.session, lib: app.session.library() })}</div>`;
   }
 
   function pair(app, id) {
@@ -375,5 +366,5 @@
     canvas.setAttribute('aria-label', `${session.state.name || 'ShiftSight player'}, ${rank.name}, ${session.named(main.id)} ${main.noun[1]} ${main.can}`);
   }
 
-  Shift.pages = { head, stats, pair, library, libraryList, filterLabel, model, review, credits, card, drawCard, statBlocks };
+  Shift.pages = { head, stats, pair, library, libraryList, filterLabel, model, review, credits, card, drawCard, statTabs: tabs };
 })(window);

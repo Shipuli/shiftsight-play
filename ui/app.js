@@ -10,7 +10,7 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const say = text => { $('#say').textContent = text; };
 
-  const app = { session: null, showAll: {}, statSet: 'all', library: null, lib: { filter: 'all', by: 'type', query: '' }, newCars: new Set() };
+  const app = { session: null, showAll: {}, statTab: 'overview', library: null, lib: { filter: 'all', by: 'type', query: '' }, newCars: new Set() };
   const freshLibrary = () => ({ open: false, query: '', make: '', year: '', type: '', set: 'all', photos: false, sort: 'photos', page: 1 });
   app.library = freshLibrary();
 
@@ -471,6 +471,9 @@
     layer.setAttribute('role', 'dialog');
     layer.setAttribute('aria-label', $('.bar__title', layer)?.textContent || 'Page');
     $('.layer-scroll', layer).scrollTop = scroll || 0;
+    // The ranks are one long row on a phone: it opens at the player's own.
+    const rung = $('.ladder .is-now', layer);
+    if (rung) rung.parentNode.scrollLeft = rung.offsetLeft - (rung.parentNode.clientWidth - rung.offsetWidth) / 2;
     const canvas = $('.card-canvas', layer);
     if (canvas) { Shift.pages.drawCard(app, canvas); document.fonts.ready.then(() => canvas.isConnected && Shift.pages.drawCard(app, canvas)); }
     ($('[data-focus]', layer) || $('.page-bar button', layer))?.focus({ preventScroll: true });
@@ -540,7 +543,8 @@
       app.session.state.set = el.dataset.set || 'all';
       play(el.dataset.mode);
     },
-    stats: () => nav.at(-2)?.name === 'stats' ? back() : show('stats'),
+    stats: () => { if (nav.at(-2)?.name === 'stats') return back(); app.statTab = 'overview'; show('stats'); },
+    'stat-tab': el => { app.statTab = el.dataset.tab; paint(nav.at(-1)); $(`#tab-${app.statTab}`, layer).focus({ preventScroll: true }); },
     name: () => show('name'),
     pair: el => show('pair', el.dataset.pair),
     card: () => show('card'),
@@ -645,8 +649,7 @@
   });
   document.addEventListener('change', e => {
     const what = e.target.dataset.change;
-    if (what === 'statset') { app.statSet = e.target.value; redraw(); $('[data-change="statset"]', layer).focus(); }
-    else if (what?.startsWith('lib-')) {
+    if (what?.startsWith('lib-')) {
       const field = what.slice(4);
       app.library[field] = field === 'photos' ? e.target.checked : e.target.value;
       app.library.page = 1;
@@ -662,6 +665,11 @@
       return closeMoment?.();
     }
     if (e.target.matches('input, select, textarea')) return;
+    if (e.target.matches('[role=tab]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+      const all = $$('[role=tab]', layer), n = all.length, at = all.indexOf(e.target);
+      e.preventDefault();
+      return all[{ ArrowLeft: (at + n - 1) % n, ArrowRight: (at + 1) % n, Home: 0, End: n - 1 }[e.key]].click();
+    }
     if (e.repeat && (e.key === 'Enter' || e.key === ' ')) return e.preventDefault();
     const onGame = zoomBox.hidden && layer.hidden;
     const scope = !zoomBox.hidden ? zoomBox : !layer.hidden ? layer : game;
