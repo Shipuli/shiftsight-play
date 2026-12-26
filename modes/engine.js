@@ -9,7 +9,7 @@
     sideBySide: false,
     learned: item => ({ name: item.name, line: item.engine, photo: item.photo }),
     promptType: 'text', levels: ['Mixed', 'Same layout', 'Close in size'],
-    items: () => root.ENGINE_DATA.map(q => ({ ...q, photo: Shift.catalog.ref(q.photo), name: `${q.year} ${q.name}`, family: layout(q.engine), group: q.make, starter: !!q.photo,
+    items: () => root.ENGINE_DATA.map(q => ({ ...q, photo: Shift.catalog.ref(q.photo), name: `${q.year} ${q.name}`, family: layout(q.engine), group: q.make, tier: Shift.lastTier(Shift.key(q.make, q.model)), starter: !!q.photo,
       car: Shift.catalog.carFacts(q.make, q.model, { start: q.year, end: q.year, fuel: /diesel/.test(q.engine) ? 'Diesel' : '' }) })),
     answerKey: item => item.engine,
     distractors(item, level, { items, shuffled }) {

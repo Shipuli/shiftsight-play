@@ -4,6 +4,15 @@
 // answer, wait their turn while there are others. Missed again and again, a car waits longer
 // each time, so a few hard cars never take over the rounds.
 (root => {
+  // For questions about a model by name: 3 when every pictured car of that name was never sold here, else 0.
+  let sold = null;
+  root.Shift.lastTier = key => {
+    if (!sold) {
+      sold = new Map();
+      for (const c of root.CARS || []) { const k = root.Shift.key(c.make, c.model); sold.set(k, Math.min(sold.get(k) ?? 3, c.tier || 0)); }
+    }
+    return sold.get(key) === 3 ? 3 : 0;
+  };
   const Shift = root.Shift;
   const roundSize = 12;
   const gaps = [5, 12, 30];
@@ -71,6 +80,8 @@
 
     // Familiar cars first: the pool widens as more are answered right. Items without a tier are always open.
     const tier = item => item.tier || 0;
+    // Cars never sold here wait until there is nothing else new to ask.
+    const LAST = 3;
     const reach = () => { const n = Math.max(got(), Object.values(s.items).filter(r => r.right).length); return n >= 60 ? 2 : n >= 12 ? 1 : 0; };
 
     function optionsFor(item, level, mustInclude) {
@@ -78,7 +89,7 @@
       let candidates = pool.filter(near(item));
       const distinct = list => new Set(list.map(mode.answerKey)).size;
       // Wrong answers should be names the player could have heard, while there are enough of those.
-      const open = level >= 2 ? 2 : Math.max(tier(item), reach());
+      const open = Math.max(tier(item), level >= 2 ? 2 : reach());
       const familiar = candidates.filter(o => tier(o) <= open || o.id === mustInclude || mode.answerKey(o) === mustInclude);
       if (distinct(familiar) > want * 2) candidates = familiar;
       // A small set borrows the nearest cars outside it, never ones from another era.
@@ -130,12 +141,12 @@
       const fresh = [];
       if (s.round === 0) {
         const families = new Set();
-        fresh.push(...take(unseen.filter(i => i.starter && !families.has(i.family) && families.add(i.family)).map(i => i.id), Math.min(4, size)));
+        fresh.push(...take(unseen.filter(i => i.starter && tier(i) < LAST && !families.has(i.family) && families.add(i.family)).map(i => i.id), Math.min(4, size)));
       }
       const wanted = size - missed.length - due.length - last.length;
       // Only the familiar ones while they last.
       let open = reach();
-      while (open < 2 && unseen.filter(i => tier(i) <= open && !used.has(i.id)).length < wanted - fresh.length) open++;
+      while (open < LAST && unseen.filter(i => tier(i) <= open && !used.has(i.id)).length < wanted - fresh.length) open++;
       unseen = unseen.filter(i => tier(i) <= open);
       // A car asked lately in another game, or a second photo of a car already dealt, waits.
       const recent = new Set(lately), models = new Set([...used].map(id => mode.item(id).car.key));

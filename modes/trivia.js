@@ -12,7 +12,7 @@
     items: () => (root.KNOW?.trivia || []).map(t => {
       const c = t.carId && Shift.cars.items().find(x => x.id === t.carId);
       if (t.carId && !c) return null;
-      return { ...t, name: t.q, tier: t.fame, starter: t.fame === 0, family: t.topic || c.type, group: t.topic || c.make, photo: c || null, shown: !!c && names(t, c), car: c ? c.car : none };
+      return { ...t, name: t.q, tier: c && c.tier === 3 ? 3 : t.fame, starter: t.fame === 0, family: t.topic || c.type, group: t.topic || c.make, photo: c || null, shown: !!c && names(t, c), car: c ? c.car : none };
     }).filter(Boolean),
     build: item => ({ answer: item.a, options: [item.a, ...item.wrong] }),
     option: key => ({ label: key }),

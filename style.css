@@ -368,9 +368,9 @@ button.side:active:not(:disabled){transform:translateY(2px)}
 @media (max-width:899px) and (max-height:700px){
   .side__text{font-size:14px;gap:6px} .side__fact{font-size:17px}
   .answers{gap:6px} .dock{gap:6px;padding:4px 16px 8px} .skip{min-height:36px}
-  .panel{gap:8px}
-  .tell__text{font-size:15px;line-height:20px} .tell--long .tell__text{font-size:14px;line-height:18px}
-  .pick{min-height:56px} .pick__media{width:84px}
+  .panel{gap:4px} .panel>.pick{margin-top:2px}
+  .tell__text{font-size:15px;line-height:18px;margin-top:0} .tell--long .tell__text{font-size:14px;line-height:18px}
+  .pick{min-height:56px;gap:8px} .pick__media{width:76px} .pick__name{font-size:15px;line-height:19px}
   .dock__note{font-size:13px;line-height:18px}
   .verdict{min-height:30px} .verdict .mark{width:28px;height:28px} .verdict .mark .icon{width:19px;height:19px} .verdict .mark--partial .icon{width:28px;height:28px} .verdict__word{font-size:22px;line-height:26px}
 }
