@@ -2,7 +2,7 @@
 // It asks the registries what to draw and names no mode or set.
 (() => {
   const Shift = window.Shift;
-  const { esc, num, icon, mark, logo, car, cut, covers, pieces, label, credit, key, iconButton, figure } = Shift.ui;
+  const { esc, num, icon, mark, car, cut, covers, pieces, label, credit, key, iconButton, figure } = Shift.ui;
   const KEY = 'shiftsight-proto-v2';
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];

@@ -1,18 +1,8 @@
-// Round logic for any mode and set. No DOM, no storage. Same rules as ../../shared/game.js: each item has a level
-// that sets how close its wrong options are; a right answer moves it up and spaces it out, a wrong one moves it
-// down and brings it back a few rounds on. A car is asked about once in a round. Cars seen lately, as a question or as a wrong
-// answer, wait their turn while there are others. Missed again and again, a car waits longer
-// each time, so a few hard cars never take over the rounds.
+// Round logic for any mode and set. No DOM, no storage. Each item has a level that sets how close its wrong options
+// are: a right answer moves it up and spaces it out, a wrong one moves it down and brings it back a few rounds on.
+// Missed again and again it waits longer each time, so a few hard cars never take over. A car is asked about once in a
+// round, and cars seen lately, as a question or as a wrong answer, wait their turn while there are others.
 (root => {
-  // For questions about a model by name: 3 when every pictured car of that name was never sold here, else 0.
-  let sold = null;
-  root.Shift.lastTier = key => {
-    if (!sold) {
-      sold = new Map();
-      for (const c of root.CARS || []) { const k = root.Shift.key(c.make, c.model); sold.set(k, Math.min(sold.get(k) ?? 3, c.tier || 0)); }
-    }
-    return sold.get(key) === 3 ? 3 : 0;
-  };
   const Shift = root.Shift;
   const roundSize = 12;
   const gaps = [5, 12, 30];
@@ -269,7 +259,7 @@
       if (lately.length > 60) lately.splice(0, lately.length - 60);
       s.recent = [...s.recent, correct].slice(-24);
       const result = { id: q.id, correct, picked: typed ? picked : answer, typed: typed ? answer : null, answer: q.answer, options: q.options,
-        level: q.level, hardest, rematchWon: correct && wasMissed, stepUp: null, partial: null };
+        level: q.level, hardest, rematchWon: correct && wasMissed, partial: null };
       if (!correct && answer !== null) result.partial = mode.partial(item, answer);
       result.credit = mode.credit(item, result, q);
 
@@ -281,7 +271,6 @@
         if (hardest) rec.close = true;
         rec.level = Math.min(top, q.level + 1);
         rec.due = s.round + gaps[Math.min(q.level, gaps.length - 1)];
-        if (rec.level > q.level) result.stepUp = mode.levels[rec.level];
       } else {
         rec.missed = true;
         rec.lastPick = picked;

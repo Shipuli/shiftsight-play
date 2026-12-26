@@ -1,6 +1,15 @@
 // The model catalog: every make and model, its generations and versions, and which photo stands for it.
 (root => {
   const Shift = root.Shift;
+  // For questions about a model by name: 3 when every pictured car of that name was never sold here, else 0.
+  let sold = null;
+  Shift.lastTier = key => {
+    if (!sold) {
+      sold = new Map();
+      for (const c of root.CARS || []) { const k = Shift.key(c.make, c.model); sold.set(k, Math.min(sold.get(k) ?? 3, c.tier || 0)); }
+    }
+    return sold.get(key) === 3 ? 3 : 0;
+  };
   let models = null, byKey = null;
   const variant = v => ({ name: v[0], fuel: v[1], power: v[2], drive: v[3], gearbox: v[4], cc: v[5] });
   Shift.catalog = {

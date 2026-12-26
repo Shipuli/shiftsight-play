@@ -134,14 +134,11 @@
           if (!had.complete && after.complete(carId)) result.completed = true;
         }
       }
-      // Right answers in a row, over rounds and games. A run of three or more is worth a word when it ends.
+      // Right answers in a row, over rounds and games.
       if (result.correct) {
         result.combo = s.combo += 1;
         if (s.combo > s.bestCombo) { result.record = s.bestCombo >= 3; s.bestCombo = s.combo; }
-      } else {
-        if (s.combo >= 3) result.ended = s.combo;
-        s.combo = 0;
-      }
+      } else s.combo = 0;
       if (result.rematchWon) s.won += 1;
       if (Object.keys(result.credit).length) s.know[item.car.key] = { ...s.know[item.car.key], ...result.credit };
       if (result.correct) {
@@ -170,21 +167,6 @@
         c.unlocked = session.unlocks();
       }
       return next;
-    };
-
-    // What the finished round changed, one entry per item, in the order they were asked.
-    session.changes = () => {
-      const g = session.game();
-      const c = g.current;
-      const now = session.statuses(g.mode.collection.id);
-      return [...new Set(c.answers.map(a => a.id))].map(id => {
-        const from = c.before[id] || 'unmet';
-        const to = now.get(id) || 'unmet';
-        const won = to !== 'missed' && (from === 'missed' || c.answers.some(a => a.id === id && !a.correct));
-        const partial = to === 'missed' && c.answers.some(a => a.id === id && a.partial);
-        const kind = won ? 'won' : partial ? 'partial' : from === to ? null : to === 'missed' ? (from === 'unmet' ? 'met' : 'slipped') : to === 'close' ? 'twins' : 'new';
-        return kind && { id, from: won ? 'missed' : from, to, kind };
-      }).filter(Boolean);
     };
 
     session.mixups = () => Object.values(s.mix).filter(p => Shift.byId(p.mode)?.item(p.id))

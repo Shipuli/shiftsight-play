@@ -2,7 +2,7 @@
 // Markup only, apart from the join motion; app.js moves between the screens.
 (root => {
   const Shift = root.Shift;
-  const { esc, num, icon, logo, car, cut, label, key, iconButton, meter, figure, partOf } = Shift.ui;
+  const { esc, num, icon, logo, car, label, key, meter, figure, partOf } = Shift.ui;
   const many = (n, one, more = one + 's') => `${num(n)} ${n === 1 ? one : more}`;
   // A car as a place in the library: grey underneath, the colour picture over it once it is yours.
   const stack = c => `<span class="stack">${car(c, { v: 'g', cls: 'stack__under' })}${car(c, { v: 's', cls: 'stack__colour' })}</span>`;

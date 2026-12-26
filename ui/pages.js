@@ -2,7 +2,7 @@
 // Progress and the menu are lists of declared blocks; they loop over the registries.
 (root => {
   const Shift = root.Shift;
-  const { esc, num, icon, mark, logo, markPaths, car, cut, label, credit, creditText, button, key, iconButton, meter, figure, statBlock, listRow, garageRow, partOf } = Shift.ui;
+  const { esc, num, icon, mark, markPaths, car, cut, label, credit, creditText, button, key, meter, figure, statBlock, listRow, garageRow, partOf } = Shift.ui;
   const count = (n, [one, many]) => `${num(n)} ${n === 1 ? one : many}`;
   const percent = (a, b) => b ? Math.round(a / b * 100) : 0;
 
@@ -370,5 +370,5 @@
     canvas.setAttribute('aria-label', `${session.state.name || 'ShiftSight player'}, ${rank.name}, ${session.named(main.id)} ${main.noun[1]} ${main.can}`);
   }
 
-  Shift.pages = { head, stats, pair, library, libraryList, filterLabel, model, review, credits, card, drawCard, standing, statTabs: tabs };
+  Shift.pages = { head, stats, pair, library, libraryList, filterLabel, model, review, credits, card, drawCard, standing };
 })(window);
