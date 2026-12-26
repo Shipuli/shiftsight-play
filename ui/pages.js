@@ -65,8 +65,14 @@
     let at = 0;
     const arcs = list.map(k => { const v = k.have / total * 100, arc = v ? `<circle class="dial__arc arc--${k.part}" r="52" cx="60" cy="60" pathLength="100" stroke-dasharray="${Math.max(.6, v).toFixed(2)} 100" stroke-dashoffset="${(-at).toFixed(2)}"/>` : ''; at += v; return arc; }).join('');
     const text = share && share < 10 ? Number(share.toFixed(1)) : Math.floor(share);
-    return `<div class="dial" role="img" aria-label="${text}% of the whole game filled in"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="dial__rail" r="52" cx="60" cy="60"/>${arcs}</svg>
-      <p class="dial__text"><b class="num">${text}<span class="unit">%</span></b><span>of the game</span></p></div>`;
+    return `<span class="dial" role="img" aria-label="${text}% of the whole game filled in"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="dial__rail" r="52" cx="60" cy="60"/>${arcs}</svg>
+      <span class="dial__text"><b class="num">${text}<span class="unit">%</span></b><span>of the game</span></span></span>`;
+  }
+  // The ring and the rank beside it. The menu and the overview open with the same picture.
+  function standing(session, lib, name = 'h2') {
+    const rank = session.rank(lib), from = rank.ranks[rank.index][1];
+    return `${dial(kinds(lib))}<span class="progress__rank"><span class="rank__label">Rank ${rank.index + 1} of ${rank.ranks.length}</span><${name} class="rank__name${rank.name.length > 9 ? ' rank__name--long' : ''}">${esc(rank.name)}</${name}>
+      ${rank.next ? `${meter(Math.max(0, rank.done - from) / (rank.next[1] - from), 'ink')}<span class="rank__next">${count(Math.max(1, rank.next[1] - rank.done), ['fact', 'facts'])} to ${esc(rank.next[0])}</span>` : '<span class="rank__next">The top rank. More come as cars are added.</span>'}</span>`;
   }
 
   // An achievement: its ring fills as it comes closer, and is solid once earned.
@@ -78,7 +84,7 @@
 
   const tabs = [
     { id: 'overview', name: 'Overview', body({ session, lib }) {
-      const s = session.state, rank = session.rank(), from = rank.ranks[rank.index][1];
+      const s = session.state;
       const list = kinds(lib), n = lib.count();
       const all = Shift.modes.map(m => session.modeStats(m)), answered = all.reduce((x, m) => x + m.answered, 0), right = all.reduce((x, m) => x + m.right, 0);
       const got = session.achievements();
@@ -86,9 +92,7 @@
       const seen = new Set();
       const next = got.filter(a => !a.got).sort((a, b) => share(b) - share(a)).filter(a => !seen.has(a.group) && seen.add(a.group)).slice(0, 3);
       const facts = [[num(s.log.length), s.log.length === 1 ? 'round' : 'rounds'], [answered ? `${percent(right, answered)}%` : '0%', 'right'], [num(s.bestCombo || 0), 'best run'], [num(n.complete), n.complete === 1 ? 'car at 100%' : 'cars at 100%']];
-      return `<section class="block progress">${dial(list)}
-          <div class="progress__rank"><p class="rank__label">Rank ${rank.index + 1} of ${rank.ranks.length}</p><h2 class="rank__name${rank.name.length > 9 ? ' rank__name--long' : ''}">${esc(rank.name)}</h2>
-            ${rank.next ? `${meter(Math.max(0, rank.done - from) / (rank.next[1] - from), 'ink')}<p class="rank__next">${count(Math.max(1, rank.next[1] - rank.done), ['fact', 'facts'])} to ${esc(rank.next[0])}</p>` : '<p class="rank__next">The top rank. More come as cars are added.</p>'}</div>
+      return `<section class="block progress">${standing(session, lib)}
           <ul class="progress__kinds">${list.map(k => `<li class="know--${k.part}"><span class="progress__kind">${k.text}</span><span class="progress__num">${figure(k.have, 'of ' + num(k.of))}</span>${meter(k.of ? k.have / k.of : 0, k.part)}</li>`).join('')}</ul></section>
         <ul class="tally">${facts.map(([v, t]) => `<li><b class="num">${v}</b><span>${t}</span></li>`).join('')}</ul>
         ${statBlock('next', 'Achievements', `<p class="block__note">${num(got.filter(a => a.got).length)} of ${num(got.length)} earned.${next.length ? ' Closest now:' : ''}</p><ul class="feats">${next.map(feat).join('')}</ul>`, toTab('achievements', 'See all'))}
@@ -366,5 +370,5 @@
     canvas.setAttribute('aria-label', `${session.state.name || 'ShiftSight player'}, ${rank.name}, ${session.named(main.id)} ${main.noun[1]} ${main.can}`);
   }
 
-  Shift.pages = { head, stats, pair, library, libraryList, filterLabel, model, review, credits, card, drawCard, statTabs: tabs };
+  Shift.pages = { head, stats, pair, library, libraryList, filterLabel, model, review, credits, card, drawCard, standing, statTabs: tabs };
 })(window);

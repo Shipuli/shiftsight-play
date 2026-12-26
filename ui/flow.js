@@ -125,16 +125,15 @@
 
     return `<header class="bar bar--page bar--home"><span class="bar__brand">${logo()}<span class="wordmark">ShiftSight</span></span></header>
       <div class="home">
-        <section class="home__who"><h1 class="home__name">${s.name ? esc(s.name) : 'Welcome'}</h1>
-          <button type="button" class="home__rank" data-act="stats" aria-label="Rank ${esc(rank.name)}. Stats"><span>${esc(rank.name)}</span>${icon('next')}</button></section>
-        <button type="button" class="lib-card" data-act="library" aria-label="Your library, ${n.in} of ${n.total} cars">
-          <span class="lib-card__title">Your library${icon('next')}</span>
-          <span class="lib-card__count">${figure(n.in, `of ${num(n.total)} cars`)}</span>${meter(n.in / n.total)}
-          <span class="lib-card__row" aria-hidden="true">${row}</span>
-          <span class="lib-card__note">${latest.length ? `Latest in: ${latest.slice(0, 3).map(c => esc(c.name)).join(', ')}` : 'Empty for now. Name a car from its photo and it turns to colour here.'}</span></button>
-        <button type="button" class="stat-card" data-act="stats">
-          <span class="stat-card__head"><span class="stat-card__title">Your stats</span><span class="stat-card__rank">${esc(rank.name)}${icon('next')}</span></span>
+        <section class="home__who"><h1 class="home__name">${s.name ? esc(s.name) : 'Welcome'}</h1></section>
+        <button type="button" class="stat-card" data-act="stats" aria-label="Your progress. Rank ${esc(rank.name)}. Stats">
+          <span class="stat-card__title">Your progress${icon('next')}</span>
+          <span class="stat-card__top">${Shift.pages.standing(session, lib, 'span')}</span>
           <span class="stat-card__nums">${facts.map(([v, t]) => `<span><b class="num">${v}</b><span>${t}</span></span>`).join('')}</span></button>
+        <button type="button" class="lib-card" data-act="library" aria-label="Your library, ${n.in} of ${n.total} cars">
+          <span class="lib-card__title"><span>Your library</span><span class="lib-card__count">${figure(n.in, `of ${num(n.total)}`)}${icon('next')}</span></span>
+          <span class="lib-card__row" aria-hidden="true">${row}</span>
+          ${latest.length ? '' : '<span class="lib-card__note">Empty for now. Name a car from its photo and it turns to colour here.</span>'}</button>
         <div class="home__play">${key('play', waiting ? 'Continue round' : 'Play', { sub: what, hint: 'Enter', kind: 'key--go', attrs: 'data-primary' })}</div>
         ${others.length ? `<section class="block block--open"><h2 class="block__title">Unfinished rounds</h2><ul class="rows">${others.map(r => `<li class="row"><button type="button" class="row__body" data-act="mode" data-mode="${esc(r.mode.id)}" data-set="${esc(r.setId)}">
           <span class="row__main"><span class="row__label">${esc(r.mode.name)}, ${esc(Shift.setById(r.setId).name)}</span></span>
