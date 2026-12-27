@@ -11,9 +11,9 @@
   const FULL = 600; // right answers in one game after which every question is as hard as it gets (60% of a small game)
   // Rare cars are earned by playing. From how many cars named on, how many new rare and mythical ones a round holds:
   // 0.1 is one in ten rounds. Between them, never more than SPARE a round because the ordinary ones ran out.
-  const RARITY = [[0, 0, 0], [40, .33, 0], [150, .75, .1], [400, 1.5, .25], [800, 3, .6], [1200, 3, 2]], SPARE = 3;
+  const RARITY = [[0, 0, 0], [40, .33, 0], [150, .75, .1], [400, 1.5, .25], [800, 3, .6], [1200, 3, 2]], SPARE = 3, MANY = 400;
   // Raise it when the way rounds are put together changes: one planned the old way, kept in a save, is then planned again.
-  const RULES = 2;
+  const RULES = 3;
   const memory = 120; // names shown lately, so wrong options take turns
 
   // state is the mode's knowledge (shared by all sets); state.by[setId] holds that set's plan and current round.
@@ -52,13 +52,16 @@
     // In a part with little else there is nothing to wait for.
     const plenty = pool.filter(i => !rareness(i)).length >= roundSize;
     const early = item => { const n = rareness(item); return plenty && n > 0 && !chances()[n - 1]; };
+    // Of the cars that come back, one rare one a round, until there are many of them.
+    const oneRare = (had = 0) => id => !plenty || got() >= MANY || !rareness(mode.item(id)) || had++ < 1;
     const seenIds = () => Object.keys(s.items).filter(id => inPool.has(id));
     const askedIds = () => seenIds().filter(id => !early(mode.item(id)));
     // A missed car whose wait is over by the next round, longest waiting first.
     const waiting = id => record(id)?.missed && record(id).due > s.round + 1;
     const carOf = id => { const item = mode.item(id); return item.carId || item.car.key || id; };
     const onePerCar = ids => { const had = new Set(); return ids.filter(id => !had.has(carOf(id)) && had.add(carOf(id))); };
-    const dueMisses = ids => onePerCar(ids.filter(id => record(id)?.missed && !waiting(id)).sort((a, b) => record(a).due - record(b).due)).slice(0, Math.min(again.missed, size));
+    const dueMisses = ids => onePerCar(ids.filter(id => record(id)?.missed && !waiting(id)).sort((a, b) => record(a).due - record(b).due))
+      .filter(oneRare()).slice(0, Math.min(again.missed, size));
 
     // How hard the player should have it, 0 to 2, growing with what they know: quickly at first, then slowly. What was
     // got right in this game counts most; cars named elsewhere give a head start of at most halfway. A good run asks
@@ -161,7 +164,7 @@
         }
         return got;
       };
-      const known = () => shuffled(askedIds().filter(id => !record(id).missed)).sort((a, b) => record(a).due - record(b).due);
+      const known = () => shuffled(askedIds().filter(id => !record(id).missed).filter(id => !rareness(mode.item(id)) || oneRare([...used].filter(x => rareness(mode.item(x))).length)(id))).sort((a, b) => record(a).due - record(b).due);
       const due = take(known().filter(id => record(id).due <= s.round + 1), Math.min(again.known - 1, size - used.size));
       const last = take(known().filter(id => record(id).level > 0 && record(id).due <= s.round + 1), Math.min(1, size - used.size));
       let unseen = shuffled(pool.filter(item => !record(item.id)));
