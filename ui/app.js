@@ -2,7 +2,7 @@
 // It asks the registries what to draw and names no mode or set.
 (() => {
   const Shift = window.Shift;
-  const { esc, num, icon, mark, penMark, car, cut, covers, pieces, label, credit, key, iconButton, figure } = Shift.ui;
+  const { esc, num, icon, mark, penMark, stones, car, cut, covers, pieces, label, credit, key, iconButton, figure } = Shift.ui;
   const KEY = Shift.data.KEY;
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -175,8 +175,8 @@
     const lib = app.session.library(), c = lib.car(result.car);
     const all = lib.count(), type = lib.groups('type').find(g => g.name === c.type);
     const turning = live && !reduced.matches;
-    return `<button type="button" class="gain gain--joined${turning ? ' is-live' : ''}" data-act="car" data-id="${esc(c.id)}"><span class="gain__pic">${Shift.flow.stack(c)}${result.fromMemory ? penMark : ''}</span>
-      <span class="gain__text"><span class="gain__line">Joined your library</span><span class="gain__num"><span>${figure(all.in, 'of ' + num(all.total))}</span><span class="gain__and">${esc(type.label)} ${figure(type.in, 'of ' + num(type.total))}</span></span></span></button>`;
+    return `<button type="button" class="gain gain--joined gain--${c.rarity.toLowerCase()}${turning ? ' is-live' : ''}" data-act="car" data-id="${esc(c.id)}"><span class="gain__pic">${Shift.flow.stack(c)}${result.fromMemory ? penMark : ''}</span>
+      <span class="gain__text"><span class="gain__line">${c.rarity === 'Common' ? 'Joined your library' : `${stones(c.rarity)}${c.rarity}, now yours`}</span><span class="gain__num"><span>${figure(all.in, 'of ' + num(all.total))}</span><span class="gain__and">${esc(type.label)} ${figure(type.in, 'of ' + num(type.total))}</span></span></span></button>`;
   }
   // A car that was already yours, now named with nothing to choose from.
   function memoryHTML(result) {

@@ -224,6 +224,7 @@
       const solved = Object.values(s.mix).filter(p => p.solved).length;
       const clean = s.log.filter(r => r.total >= 8 && r.score === r.total).length;
       const played = Shift.modes.filter(m => m.items().length);
+      const rare = level => mine.filter(c => c.rarity === level).length;
       const list = [
         ['Your library', 'First one', 'Get your first answer right.', Math.min(1, know.length), 1],
         ['Your library', 'Ten cars', 'Ten cars in your library.', n, 10],
@@ -238,6 +239,11 @@
         ['Collecting', 'Plugged in', 'Twenty-five electric cars.', mine.filter(c => c.car.fuel === 'Electric').length, 25],
         ['Collecting', 'Family portrait', 'Every car of one maker, of five or more.', full(makes), 1],
         ['Collecting', 'Whole class', 'Every car of one body type.', full(types), 1],
+        ['Rarity', 'Rare find', 'One rare car.', rare('Rare'), 1],
+        ['Rarity', 'Collector', 'Fifty rare cars.', rare('Rare'), 50],
+        ['Rarity', 'Seen a myth', 'One mythical car.', rare('Mythical'), 1],
+        ['Rarity', 'Stuff of legend', 'Twenty-five mythical cars.', rare('Mythical'), 25],
+        ['Rarity', 'Pantheon', 'Every mythical car.', rare('Mythical'), lib.cars.filter(c => c.rarity === 'Mythical').length],
         ['Classics', 'First classic', 'One car from before 2000.', old.length, 1],
         ['Classics', 'Old garage', 'Twenty-five classics in your library.', old.length, 25],
         ['Classics', 'Concours', 'A hundred classics in your library.', old.length, 100],

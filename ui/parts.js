@@ -19,6 +19,9 @@
   const verdictIcons = { right: 'check', wrong: 'cross', partial: 'half', none: 'none' };
   // On a car whose name was typed from memory, in Expert.
   const penMark = `<span class="pen">${icon('pen')}<span class="sr">Typed from memory.</span></span>`;
+  // How rare: none to three stones, so it reads without its colour. With words where there is room for them.
+  const stones = level => { const n = 3 - Shift.rarities.indexOf(level); return n > 0 && n < 4 ? `<span class="stones stones--${level.toLowerCase()}" aria-hidden="true">${'<i></i>'.repeat(n)}</span>` : ''; };
+  const rarity = level => `<span class="rarity rarity--${level.toLowerCase()}">${stones(level)}${level}</span>`;
   const mark = kind => `<span class="mark mark--${kind}">${icon(verdictIcons[kind])}</span>`;
 
   // The ShiftSight mark. Colours are tokens.
@@ -117,5 +120,5 @@
   // Which colour of the data palette a mode's knowledge wears.
   const partOf = mode => ({ cars: 'model', models: 'maker', engines: 'engine', trivia: 'trivia' }[mode.collection.id] || 'facts');
 
-  Shift.ui = { esc, num, icon, mark, penMark, logo, markPaths, car, cut, covers, pieces, name, engine, label, credit, creditText, button, key, iconButton, meter, figure, statBlock, listRow, garageRow, partOf, statusWords };
+  Shift.ui = { esc, num, icon, mark, penMark, stones, rarity, logo, markPaths, car, cut, covers, pieces, name, engine, label, credit, creditText, button, key, iconButton, meter, figure, statBlock, listRow, garageRow, partOf, statusWords };
 })(window);

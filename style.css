@@ -795,3 +795,27 @@ button.side:active:not(:disabled){transform:translateY(2px)}
 .kepts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 .kept{display:grid;gap:6px;padding:16px;border-radius:var(--r-tile);background:var(--surface)}
 .kept__who{font:500 14px/20px var(--text);color:var(--ink-2)} .kept__cars{font-size:26px;line-height:32px} .kept__more{font:400 14px/20px var(--text);color:var(--ink-2);overflow-wrap:anywhere}
+
+/* ================= rarity ================= */
+:root{--r-common:#8C8F96; --r-uncommon:#5FC9C4; --r-rare:#A78BFA; --r-mythical:#FF8E6E}
+.stones{display:inline-flex;gap:3px;flex:none} .stones i{width:7px;height:7px;border-radius:1.5px;transform:rotate(45deg);background:var(--r)}
+.stones--uncommon{--r:var(--r-uncommon)} .stones--rare{--r:var(--r-rare)} .stones--mythical{--r:var(--r-mythical)}
+.stones--mythical i{background:linear-gradient(135deg,#FFC58A,#FF6F91)}
+.rarity{display:inline-flex;align-items:center;gap:8px;font:600 14px/20px var(--text);color:var(--r-common)}
+.rarity--uncommon{color:var(--r-uncommon)} .rarity--rare{color:var(--r-rare)} .rarity--mythical{color:#FFA98C}
+.bay-row__name .rarity{font:inherit} .model__state .rarity{margin:0 4px}
+.shelf__pic>.stones{position:absolute;left:3px;bottom:5px;z-index:1} .shelf__item--unseen .stones{opacity:.75}
+.slot .stones{position:absolute;left:8px;top:8px;z-index:1} .slot .pen~.stones,.slot .stones:has(+.pen){left:32px;top:11px}
+.gain__line .stones{margin:0 8px 0 2px;vertical-align:2px}
+.gain--uncommon::after{box-shadow:inset 0 0 0 1.5px var(--r-uncommon)} .gain--rare::after{box-shadow:inset 0 0 0 1.5px var(--r-rare)}
+.gain--rare .gain__pic{background:radial-gradient(ellipse 60% 50% at 50% 62%,rgba(167,139,250,.42) 0%,rgba(167,139,250,0) 100%)}
+.gain--mythical .gain__pic{background:radial-gradient(ellipse 60% 50% at 50% 62%,rgba(255,142,110,.5) 0%,rgba(255,142,110,0) 100%)}
+.gain--mythical::after{box-shadow:inset 0 0 0 2px var(--r-mythical)}
+/* A mythical car gets a slow light over its card, once. */
+.gain--mythical.is-live{overflow:hidden} .gain--mythical.is-live::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,214,190,.38) 50%,transparent 65%);transform:translateX(-100%);animation:sweep 900ms 500ms var(--ease-out) forwards}
+.gain--mythical.is-live .stones i{animation:stone 420ms calc(500ms + var(--n,0)*110ms) var(--ease-out) backwards} .stones i:nth-child(2){--n:1} .stones i:nth-child(3){--n:2}
+@keyframes sweep{to{transform:translateX(100%)}} @keyframes stone{from{opacity:0;transform:rotate(45deg) scale(2.2)}}
+@media (prefers-reduced-motion:reduce){ .gain--mythical.is-live::before,.gain--mythical.is-live .stones i{animation:none} }
+@media (max-width:479px){ .finder__row{grid-template-columns:minmax(0,1fr)} }
+@media (min-width:480px){ .finder__row{grid-template-columns:minmax(0,1fr) 216px} }
+.meter--mythical{--c:var(--r-mythical)} .meter--rare{--c:var(--r-rare)} .meter--uncommon{--c:var(--r-uncommon)} .meter--common{--c:var(--r-common)}

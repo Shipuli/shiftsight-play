@@ -6,6 +6,8 @@
   const Shift = root.Shift;
   // FNV-1a. The order of unseen cars, so their place says nothing about their name (images.py packs greys the same way).
   Shift.hash = text => { let h = 2166136261; for (const ch of String(text)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
+  // How rare a car is (content/rarity.txt), the rarest first.
+  Shift.rarities = ['Mythical', 'Rare', 'Uncommon', 'Common'];
   Shift.plural = name => name + 's';
   const PARTS = { name: 'Name', maker: 'Maker', engine: 'Engine', facts: 'Other facts' };
 
@@ -92,7 +94,7 @@
       }
       return { done, total, share: total ? done / total : 0 };
     };
-    // by: 'type' or 'make'. Every car is in exactly one group of each.
+    // by: 'type', 'make' or 'rarity'. Every car is in exactly one group of each.
     lib.groups = by => {
       const out = new Map();
       for (const c of cars) {

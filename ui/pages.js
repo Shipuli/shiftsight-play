@@ -116,6 +116,8 @@
       return `<section class="block"><p class="big"><span class="big__num num">${num(n.in)}</span> <span>of ${num(n.total)} cars in your library</span></p>
           ${log.length > 1 ? chart(log, Shift.collections()[0].id) : meter(n.in / n.total)}</section>
         ${Shift.byId('expert') ? `<ul class="rows">${listRow({ label: 'Typed from memory', note: 'Cars you have named in Expert', share: n.typed / n.total, part: 'model', act: 'mode', attrs: 'data-mode="expert" data-set="all"', value: figure(n.typed, 'of ' + num(n.total)) })}</ul>` : ''}
+        ${statBlock('rarity', 'By rarity', `<ul class="rows">${Shift.rarities.map(level => lib.groups('rarity').find(g => g.name === level)).filter(Boolean).map(g =>
+          listRow({ label: g.name, share: g.in / g.total, part: g.name.toLowerCase(), act: 'lib-group', attrs: `data-group="${esc(g.id)}"`, value: figure(g.in, 'of ' + num(g.total)) })).join('')}</ul>`)}
         ${statBlock('mixups', 'Pairs you mix up', pairs.length ? `<ul class="rows">${pairs.map(p => {
           const { picked, actual } = pairSides(p);
           return listRow({ label: pairName(p), note: times(p), thumbs: thumbs(picked, actual), act: 'pair', attrs: `data-pair="${esc([p.collection, p.id, p.picked].join('|'))}"`, value: p.solved ? mark('right') : icon('next') });

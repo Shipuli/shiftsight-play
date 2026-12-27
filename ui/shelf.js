@@ -1,7 +1,7 @@
 // Your library: the cars as places to fill. The whole list, one group, one car.
 (root => {
   const Shift = root.Shift;
-  const { esc, num, icon, car, label, credit, key, meter, figure, listRow, penMark } = Shift.ui;
+  const { esc, num, icon, car, label, credit, key, meter, figure, listRow, penMark, stones, rarity } = Shift.ui;
   const PAGE = 48, FACES = 8, FOUND = 60;
   const FILTERS = [['all', 'All'], ['in', 'Yours'], ['met', 'To learn'], ['unseen', 'Not seen'], ['complete', '100%']];
   const done = `<svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="currentColor"/><path d="M6 10.3l2.8 2.8L14 7.4" fill="none" stroke="#1D1E20" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -10,13 +10,13 @@
   // One car's place. An unseen car has no name, no label and nothing to press.
   function item(app, lib, c) {
     const state = lib.state(c.id);
-    if (state === 'unseen') return `<li class="shelf__item shelf__item--unseen"><span class="shelf__body"><span class="shelf__pic">${car(c, { v: 'g' })}</span><span class="sr">Not seen yet</span></span></li>`;
+    if (state === 'unseen') return `<li class="shelf__item shelf__item--unseen"><span class="shelf__body"><span class="shelf__pic">${car(c, { v: 'g' })}${stones(c.rarity)}</span><span class="sr">Not seen yet</span></span></li>`;
     const mine = state === 'in';
     const turns = mine && app.newCars?.has(c.id);
     const complete = mine && lib.complete(c.id);
     return `<li class="shelf__item shelf__item--${state}${complete ? ' shelf__item--full' : ''}${turns ? ' is-new' : ''}"><button type="button" class="shelf__body" data-act="car" data-id="${esc(c.id)}">
-      <span class="shelf__pic">${turns ? Shift.flow.stack(c) : car(c, { v: mine ? 's' : 'g' })}${lib.typed(c.id) ? penMark : ''}${complete ? `<span class="shelf__done"><span aria-hidden="true">100%</span><span class="sr">Complete.</span></span>` : ''}${mine ? '' : '<span class="shelf__met" aria-hidden="true">met</span>'}</span>
-      <span class="shelf__name">${label(c.make, c.name)}</span>${mine ? '' : '<span class="sr">met, not in your library yet</span>'}</button></li>`;
+      <span class="shelf__pic">${turns ? Shift.flow.stack(c) : car(c, { v: mine ? 's' : 'g' })}${stones(c.rarity)}${lib.typed(c.id) ? penMark : ''}${complete ? `<span class="shelf__done"><span aria-hidden="true">100%</span><span class="sr">Complete.</span></span>` : ''}${mine ? '' : '<span class="shelf__met" aria-hidden="true">met</span>'}</span>
+      <span class="shelf__name">${label(c.make, c.name)}</span><span class="sr">${c.rarity}${mine ? '' : ', met, not in your library yet'}</span></button></li>`;
   }
   const shelf = (app, lib, list, cls = '') => `<ul class="shelf ${cls}">${list.map(c => item(app, lib, c)).join('')}</ul>`;
 
@@ -36,13 +36,14 @@
         ${found.length ? shelf(app, lib, found.slice(0, FOUND), 'shelf--all') : ''}`;
     }
     const order = (a, b) => b.in - a.in || b.met - a.met || b.total - a.total || a.name.localeCompare(b.name);
-    const groups = lib.groups(f.by === 'make' ? 'make' : 'type').sort(order).filter(g => f.filter === 'all' || g[f.filter]);
+    const rare = f.by === 'rarity';
+    const groups = lib.groups(rare || f.by === 'make' ? f.by : 'type').sort(rare ? (a, b) => Shift.rarities.indexOf(a.name) - Shift.rarities.indexOf(b.name) : order).filter(g => f.filter === 'all' || g[f.filter]);
     if (!groups.length) return `<p class="block__note">${f.filter === 'in' ? 'Nothing here yet. Name a car from its photo and it arrives.' : f.filter === 'met' ? 'Nothing waiting. Every car you have met is yours.' : f.filter === 'complete' ? 'No car is at 100% yet. Name it from its photo, then let the other games fill in the rest of its page.' : 'You have seen them all.'}</p>`;
     if (f.by === 'make') return `<ul class="rows rows--two">${groups.map(g => listRow({ label: g.name, share: g.in / g.total, part: 'model', act: 'lib-group', attrs: `data-group="${esc(g.id)}"`,
       note: f.filter === 'met' ? `${num(g.met)} to learn` : f.filter === 'unseen' ? `${num(g.unseen)} not seen` : f.filter === 'complete' ? `${num(g.complete)} at 100%` : '', value: figure(g.in, 'of ' + num(g.total)) })).join('')}</ul>`;
     return `<div class="lib-groups">${groups.map(g => {
       const cars = lib.sort(keep(lib, g.cars, f.filter));
-      return `<section class="bay-row"><header class="bay-row__head"><h2 class="bay-row__name">${esc(g.label)}</h2><span class="bay-row__count">${figure(g.in, 'of ' + num(g.total))}</span>${meter(g.in / g.total)}</header>
+      return `<section class="bay-row"><header class="bay-row__head"><h2 class="bay-row__name">${rare ? rarity(g.name) : esc(g.label)}</h2><span class="bay-row__count">${figure(g.in, 'of ' + num(g.total))}</span>${meter(g.in / g.total, rare ? g.name.toLowerCase() : 'model')}</header>
         ${shelf(app, lib, cars.slice(0, FACES))}${cars.length > 6 ? `<button type="button" class="bay-row__more${cars.length > FACES ? '' : ' bay-row__more--few'}" data-act="lib-group" data-group="${esc(g.id)}">Show all ${num(cars.length)}</button>` : ''}</section>`;
     }).join('')}</div>`;
   }
@@ -53,7 +54,7 @@
       <div class="page page--lib">${libHead(n)}
         <div class="finder">${seg(app, n)}
           <div class="finder__row"><label class="search">${'<svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'}<input type="search" data-input="find" value="${esc(f.query)}" autocomplete="off" placeholder="Search your cars" aria-label="Search your cars"></label>
-          <div class="seg seg--small" role="group" aria-label="Group by">${[['type', 'Type'], ['make', 'Maker']].map(([id, text]) => `<button type="button" data-act="lib-by" data-by="${id}" aria-pressed="${f.by === id}">${text}</button>`).join('')}</div></div></div>
+          <div class="seg seg--small" role="group" aria-label="Group by">${[['type', 'Type'], ['make', 'Maker'], ['rarity', 'Rarity']].map(([id, text]) => `<button type="button" data-act="lib-by" data-by="${id}" aria-pressed="${f.by === id}">${text}</button>`).join('')}</div></div></div>
         <div id="lib-list">${list(app)}</div>
         <ul class="rows rows--foot">${listRow({ label: 'All models', note: `The full reference list of ${num(Shift.catalog.models().length)} models`, act: 'models', value: icon('next') })}</ul>
       </div>`;
@@ -107,7 +108,7 @@
       <div class="page page--car">
         <div class="model__photo">${mine ? `<button type="button" class="model__zoom" data-act="zoom" aria-label="Enlarge photo"><span class="bay">${car(c, { alt: c.name })}</span></button>` : `<span class="bay bay--met">${car(c, { v: 'g', alt: `${c.name}, not yet yours` })}</span>`}${credit(c)}</div>
         <div class="model__body"><h2 class="model__name">${label(c.make, c.name)}</h2>
-          <p class="model__state">${mine ? '<span class="chip chip--model">In your library</span>' + (lib.typed(id) ? `<span class="chip chip--pen">${icon('pen')}Typed from memory</span>` : '') : '<span class="chip chip--met">Met, not named yet</span>'}<span class="model__open">${complete ? `<span class="model__done">${done}</span>100% complete` : !mine || lib.canComplete(id) ? `${figure(filled, 'of ' + parts.length)} filled in` : ''}</span></p>
+          <p class="model__state">${mine ? '<span class="chip chip--model">In your library</span>' + (lib.typed(id) ? `<span class="chip chip--pen">${icon('pen')}Typed from memory</span>` : '') : '<span class="chip chip--met">Met, not named yet</span>'}${rarity(c.rarity)}<span class="model__open">${complete ? `<span class="model__done">${done}</span>100% complete` : !mine || lib.canComplete(id) ? `${figure(filled, 'of ' + parts.length)} filled in` : ''}</span></p>
           <dl class="parts">${parts.map(p => `<div class="part part--${colour[p.id]}${p.filled ? ' is-known' : ''}"><dt>${p.label}</dt><dd>${p.filled ? esc(p.value) : 'Still open'}</dd></div>`).join('')}</dl>
           ${hint ? `<p class="model__hint">${hint}</p>` : ''}
           ${specSheet(app, c)}
