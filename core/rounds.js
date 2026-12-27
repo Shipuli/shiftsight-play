@@ -12,6 +12,8 @@
   // Rare cars are earned by playing. From how many cars named on, how many new rare and mythical ones a round holds:
   // 0.1 is one in ten rounds. Between them, never more than SPARE a round because the ordinary ones ran out.
   const RARITY = [[0, 0, 0], [40, .33, 0], [150, .75, .1], [400, 1.5, .25], [800, 3, .6], [1200, 3, 2]], SPARE = 3;
+  // Raise it when the way rounds are put together changes: one planned the old way, kept in a save, is then planned again.
+  const RULES = 2;
   const memory = 120; // names shown lately, so wrong options take turns
 
   // state is the mode's knowledge (shared by all sets); state.by[setId] holds that set's plan and current round.
@@ -44,7 +46,14 @@
       return out;
     }
     const record = id => s.items[id];
+    const rareness = item => ({ Rare: 1, Mythical: 2 })[item.rarity || item.photo?.rarity] || 0;
+    const chances = () => RARITY.findLast(([named]) => got() >= named).slice(1);
+    // Too rare for how much has been played. One met before that was so does not come back until then either.
+    // In a part with little else there is nothing to wait for.
+    const plenty = pool.filter(i => !rareness(i)).length >= roundSize;
+    const early = item => { const n = rareness(item); return plenty && n > 0 && !chances()[n - 1]; };
     const seenIds = () => Object.keys(s.items).filter(id => inPool.has(id));
+    const askedIds = () => seenIds().filter(id => !early(mode.item(id)));
     // A missed car whose wait is over by the next round, longest waiting first.
     const waiting = id => record(id)?.missed && record(id).due > s.round + 1;
     const carOf = id => { const item = mode.item(id); return item.carId || item.car.key || id; };
@@ -79,8 +88,7 @@
     const LAST = 3;
     const reach = () => { const n = Math.max(got(), Object.values(s.items).filter(r => r.right).length); return n >= 60 ? 2 : n >= 12 ? 1 : 0; };
 
-    const rareness = item => ({ Rare: 1, Mythical: 2 })[item.rarity || item.photo?.rarity] || 0;
-    const allowance = () => RARITY.findLast(([named]) => got() >= named).slice(1).map(n => Math.floor(n + random()));
+    const allowance = () => chances().map(n => Math.floor(n + random()));
 
     function optionsFor(item, level, mustInclude) {
       const want = mode.optionCount - 1;
@@ -140,7 +148,7 @@
     const fill = !!have && mode.adds && setId !== 'all';
     function planRound() {
       if (fill) return planFill();
-      const missed = dueMisses(seenIds());
+      const missed = dueMisses(askedIds());
       const used = new Set(missed);
       const cars = new Set(missed.map(carOf));
       // One question about a car in a round. Only a part too small for that asks a second one about some.
@@ -153,7 +161,7 @@
         }
         return got;
       };
-      const known = () => shuffled(seenIds().filter(id => !record(id).missed)).sort((a, b) => record(a).due - record(b).due);
+      const known = () => shuffled(askedIds().filter(id => !record(id).missed)).sort((a, b) => record(a).due - record(b).due);
       const due = take(known().filter(id => record(id).due <= s.round + 1), Math.min(again.known - 1, size - used.size));
       const last = take(known().filter(id => record(id).level > 0 && record(id).due <= s.round + 1), Math.min(1, size - used.size));
       let unseen = shuffled(pool.filter(item => !record(item.id)));
@@ -201,7 +209,7 @@
       // A rare one may come at any point of the round.
       fresh.push(...shuffled(fresh.splice(first)));
       // Nothing new left: what was seen longest ago, and only then a missed car before its time.
-      const rest = take([...known(), ...seenIds().filter(waiting)], wanted - fresh.length);
+      const rest = take([...known(), ...askedIds().filter(waiting)], wanted - fresh.length);
       const short = () => wanted - fresh.length - rest.length;
       if (short() > 0) fresh.push(...take(shuffled(pool.filter(i => !record(i.id)).map(i => i.id)), short(), true));
       if (short() > 0) rest.push(...take([...known(), ...seenIds()], short(), true));
@@ -211,14 +219,14 @@
       const slots = news.splice(0, 1);
       while (news.length || seen.length) slots.push((random() * (news.length + seen.length) < news.length ? news : seen).shift());
       slots.push(...last.map(id => ({ id, kind: 'step-up' })));
-      slotState.plan = { slots, missed: missed.length, known: due.length + last.length + rest.length, fresh: fresh.length };
+      slotState.plan = { rules: RULES, slots, missed: missed.length, known: due.length + last.length + rest.length, fresh: fresh.length };
     }
     // Every car in this part that is not yours yet comes before any that is, one body type after another.
     function planFill() {
       const open = pool.filter(item => !have(item.id)), plain = open.filter(i => !rareness(i));
       // Rare ones wait here too, unless the part has too little else.
       const wanted = plain.length >= size ? plain : open;
-      const missed = dueMisses(shuffled(wanted).map(i => i.id)).map(id => mode.item(id));
+      const missed = dueMisses(shuffled(wanted.filter(i => !early(i))).map(i => i.id)).map(id => mode.item(id));
       const used = new Set(missed.map(i => i.id));
       const groups = new Map();
       for (const item of shuffled(wanted.filter(i => !used.has(i.id))).sort((a, b) => !!waiting(a.id) - !!waiting(b.id) || tier(a) - tier(b))) {
@@ -232,7 +240,7 @@
       const rest = shuffled(pool.filter(i => !used.has(i.id))).sort((a, b) => (record(a.id)?.due || 0) - (record(b.id)?.due || 0)).slice(0, size - used.size);
       const slots = [...missed.map(i => ({ id: i.id, kind: 'missed' })), ...fresh.map(i => ({ id: i.id, kind: record(i.id) ? 'known' : 'new' })),
         ...rest.map(i => ({ id: i.id, kind: record(i.id) ? 'known' : 'new' }))];
-      slotState.plan = { slots, missed: missed.length, known: rest.length, fresh: fresh.length };
+      slotState.plan = { rules: RULES, slots, missed: missed.length, known: rest.length, fresh: fresh.length };
     }
 
     function ask() {
@@ -249,7 +257,7 @@
     game.next = () => {
       const p = slotState.plan;
       // Planned before something was missed elsewhere: plan again so the miss is in.
-      const stale = p && (p.slots.some(x => !inPool.has(x.id)) || dueMisses(seenIds().filter(id => !(fill && have(id)))).some(id => !p.slots.some(x => x.id === id))
+      const stale = p && (p.rules !== RULES || p.slots.some(x => !inPool.has(x.id)) || dueMisses(askedIds().filter(id => !(fill && have(id)))).some(id => !p.slots.some(x => x.id === id))
         || fill && p.slots.some(x => x.kind === 'new' && have(x.id)));
       if (!p || stale) planRound();
       return slotState.plan;
