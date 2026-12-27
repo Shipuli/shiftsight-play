@@ -1,5 +1,5 @@
 {
-  "name": "Long Garage", "short_name": "Long Garage", "description": "Name the car from its photo and fill your library.",
+  "name": "ShiftSight", "short_name": "ShiftSight", "description": "Name the car from its photo and fill your library.",
   "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "any",
   "background_color": "#1D1E20", "theme_color": "#1D1E20",
   "icons": [

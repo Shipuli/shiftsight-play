@@ -314,7 +314,7 @@
   function card(app) {
     return `${head('Player card')}
       <div class="page page-card">
-        <label class="field"><span>Display name</span><input type="text" maxlength="24" data-input="name" value="${esc(app.session.state.name)}" placeholder="Long Garage player"></label>
+        <label class="field"><span>Display name</span><input type="text" maxlength="24" data-input="name" value="${esc(app.session.state.name)}" placeholder="ShiftSight player"></label>
         <canvas class="card-canvas" width="1200" height="660" role="img"></canvas>
         <div class="card-actions">${key('card-save', 'Download PNG', { kind: 'key--go' })}
           ${Shift.save.canShare() ? key('card-share', 'Share card') : ''}</div>
@@ -353,8 +353,8 @@
     c.fillStyle = v('--mark-bg');
     c.fill(new Path2D(markPaths.detail));
     c.restore();
-    write('Long Garage', 130, 90, 36, '--ink', '--display', 600);
-    write(session.state.name || 'Long Garage player', 60, 165, 34, '--ink-2');
+    write('ShiftSight', 130, 90, 36, '--ink', '--display', 600);
+    write(session.state.name || 'ShiftSight player', 60, 165, 34, '--ink-2');
     write(rank.name, 60, 260, 92, '--ink', '--display', 600);
     write(session.named(main.id), 60, 440, 150, '--d-model', '--display', 600);
     write(`${main.noun[1]} ${main.can}`, 60, 500, 32, '--ink-2');
@@ -370,7 +370,7 @@
       c.fillStyle = v('--d-' + partOf(mode));
       c.fillRect(660, y + 28, 480 * (x.answered ? x.right / x.answered : 0), Math.min(18, step * .3));
     });
-    canvas.setAttribute('aria-label', `${session.state.name || 'Long Garage player'}, ${rank.name}, ${session.named(main.id)} ${main.noun[1]} ${main.can}`);
+    canvas.setAttribute('aria-label', `${session.state.name || 'ShiftSight player'}, ${rank.name}, ${session.named(main.id)} ${main.noun[1]} ${main.can}`);
   }
 
   Shift.pages = { head, stats, pair, library, libraryList, filterLabel, model, review, credits, card, drawCard, standing };
