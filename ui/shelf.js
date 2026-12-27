@@ -135,9 +135,9 @@
       <div class="card-actions">${key('keep-use', here ? 'Replace with the file' : 'Continue with this', { kind: 'key--go' })}${key('keep-cancel', 'Cancel')}</div></div>`;
     const phone = /iPhone|iPad/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
     const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    const install = Shift.save.inArtifact() || installed ? '' : app.offer ? key('install', 'Install ShiftSight')
+    const install = Shift.save.inArtifact() || installed ? '' : app.offer ? key('install', 'Install Long Garage')
       : phone ? `<p class="keep__text">In Safari tap Share, then Add to Home Screen. The game there starts empty: save your progress here first, then open the file there.</p>` : '';
-    const [name_, type] = ['shiftsight-progress.txt', 'text/plain'];
+    const [name_, type] = ['long-garage-progress.txt', 'text/plain'];
     return `${Shift.pages.head('Your progress')}<div class="page page--keep">
       ${here ? `<section class="keep"><h2 class="block__title">Save</h2><p class="keep__text">Your progress is only in this browser. Save it to a file to keep it safe or to go on with it on another device.</p>
         <div class="card-actions">${key('keep-save', 'Save to a file', { kind: 'key--go' })}${!Shift.save.inArtifact() && Shift.save.canShare(name_, type) ? key('keep-share', 'Send to another device') : ''}</div></section>` : ''}

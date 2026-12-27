@@ -28,12 +28,13 @@ window.Shift.save = (() => {
   // Resolves to false when sharing is not possible here, so the caller can save instead.
   async function share(filename, blob) {
     try {
-      await navigator.share({ title: 'ShiftSight', files: [new File([blob], filename, { type: blob.type })] });
+      await navigator.share({ title: 'Long Garage', files: [new File([blob], filename, { type: blob.type })] });
       return true;
     } catch (error) { return error.name === 'AbortError'; }
   }
+  // The name inside the file is the game's first one and stays, so that files saved under it still open.
   // The whole of a player's progress as a file. Plain text, because phones share that everywhere.
-  const pack = state => [`shiftsight-progress-${new Date().toISOString().slice(0, 10)}.txt`,
+  const pack = state => [`long-garage-progress-${new Date().toISOString().slice(0, 10)}.txt`,
     new Blob([JSON.stringify({ game: 'ShiftSight', state })], { type: 'text/plain' })];
   // What was packed, or null when it is anything else.
   function unpack(text) {

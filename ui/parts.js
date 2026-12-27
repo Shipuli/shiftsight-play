@@ -24,7 +24,7 @@
   const rarity = level => `<span class="rarity rarity--${level.toLowerCase()}">${stones(level)}${level}</span>`;
   const mark = kind => `<span class="mark mark--${kind}">${icon(verdictIcons[kind])}</span>`;
 
-  // The ShiftSight mark. Colours are tokens.
+  // The Long Garage mark. Colours are tokens.
   const markPaths = {
     frame: 'M13 8H8v5m19-5h5v5M8 27v5h5m19-5v5h-5',
     car: 'M11 22l2-2.5 2-6h10l2 6 2 2.5V27h-4v-2H15v2h-4z',

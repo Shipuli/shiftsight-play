@@ -12,7 +12,7 @@
   // Drawn before the car data is here, from data/first.js.
   function intro(app) {
     return `<div class="intro">
-      <p class="intro__brand">${logo()}<span class="wordmark">ShiftSight</span></p>
+      <p class="intro__brand">${logo()}<span class="wordmark">Long Garage</span></p>
       <h1 class="intro__line">How many cars can you name?</h1>
       <div class="lineup" aria-hidden="true"><div class="lineup__floor"></div><p class="lineup__name"></p></div>
       <div class="intro__go"><button type="button" class="key key--go" data-act="who" data-primary><span class="key__label"><span class="key__main">Play</span></span><kbd class="key__n">Enter</kbd></button>
@@ -124,7 +124,7 @@
 
     const group = (title, aside, list) => list.length ? `<h2 class="block__title">${title}<span class="block__aside">${aside}</span></h2><ul class="modes">${list.map(m => modeTile(app, m)).join('')}</ul>` : '';
 
-    return `<header class="bar bar--page bar--home"><span class="bar__brand">${logo()}<span class="wordmark">ShiftSight</span></span></header>
+    return `<header class="bar bar--page bar--home"><span class="bar__brand">${logo()}<span class="wordmark">Long Garage</span></span></header>
       <div class="home">
         <section class="home__who"><h1 class="home__name">${s.name ? esc(s.name) : 'Welcome'}</h1></section>
         <button type="button" class="stat-card" data-act="stats" aria-label="Your progress. Rank ${esc(rank.name)}. Stats">

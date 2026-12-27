@@ -535,7 +535,7 @@
     await ready();
     const state = Shift.save.unpack(text);
     if (nav.at(-1).name !== 'keep') return;
-    if (!state) return status('That is not a ShiftSight progress file.');
+    if (!state) return status('That is not a Long Garage progress file.');
     app.found = { state, lib: Shift.createSession(state).library() };
     redraw();
     $('[data-act="keep-use"]', layer).focus({ preventScroll: true });
@@ -599,8 +599,8 @@
     name: () => show('name'),
     pair: el => show('pair', el.dataset.pair),
     card: () => show('card'),
-    'card-save': () => withCard(async blob => Shift.save.file('shiftsight-player-card.png', blob)),
-    'card-share': () => withCard(async blob => await Shift.save.share('shiftsight-player-card.png', blob) ? '' : Shift.save.file('shiftsight-player-card.png', blob)),
+    'card-save': () => withCard(async blob => Shift.save.file('long-garage-player-card.png', blob)),
+    'card-share': () => withCard(async blob => await Shift.save.share('long-garage-player-card.png', blob) ? '' : Shift.save.file('long-garage-player-card.png', blob)),
     more: el => { app.showAll[el.dataset.block] = true; redraw(); },
     credits: () => show('credits'),
     keep: () => { app.found = null; show('keep'); },
