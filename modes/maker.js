@@ -18,7 +18,7 @@
         const car = Shift.catalog.carFacts(q.make, q.model);
         if (!types.has(q.make)) types.set(q.make, new Set());
         for (const g of Shift.catalog.get(car.key)?.generations || []) if (g.variants) types.get(q.make).add(Shift.catalog.get(car.key).type);
-        return { ...q, name: q.prompt, family: q.make, group: q.make, tier: Shift.lastTier(car.key), starter: starters.has(car.key), car };
+        return { ...q, name: q.prompt, family: q.make, group: q.make, ...Shift.fame(car.key), starter: starters.has(car.key), car };
       });
     },
     answerKey: item => item.make,

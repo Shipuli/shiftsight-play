@@ -90,11 +90,14 @@
     build(item, level, { candidates, busy, shuffled }) {
       const fact = factOf(item);
       const near = new Set(candidates.map(i => i.carId));
+      // Even when the choice is small, a rarer car than the one asked about comes only if there is no other.
+      const rare = c => Math.min(2, Shift.rarities.indexOf(c.photo.rarity));
+      const ordinary = list => { const some = list.filter(x => rare(x.o) >= rare(item)); return some.length ? some : list; };
       let found = [];
       for (let l = level; l < fact.compare.gaps.length && !found.length; l++) {
         const all = rivals(item, fact.compare.gaps[l]);
         found = all.filter(x => near.has(x.o.id));
-        if (!found.length && l === fact.compare.gaps.length - 1) { found = all.filter(x => !busy.has(x.o.id)); if (!found.length) found = all; }
+        if (!found.length && l === fact.compare.gaps.length - 1) { found = ordinary(all.filter(x => !busy.has(x.o.id))); if (!found.length) found = ordinary(all); }
       }
       // At the closer levels the rival is one the gap only just separates.
       const gapTo = x => Math.abs((x.value.min + x.value.max) - (item.value.min + item.value.max));

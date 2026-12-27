@@ -3,6 +3,7 @@
 (root => {
   const Shift = root.Shift;
   const none = { key: '', make: '', model: '', type: '', start: null, end: null, fuel: '' };
+  // A story waits for the less known of the two: the story itself (fame) and its car (tier).
   // Whether the question names the car, so its photo gives nothing away.
   const names = (t, c) => Shift.plain(t.q).includes(Shift.plain(c.model.replace(/\s*\(.*\)/, ''))) && !Shift.plain(t.a).includes(Shift.plain(c.model.replace(/\s*\(.*\)/, '')));
   Shift.mode({
@@ -12,7 +13,7 @@
     items: () => (root.KNOW?.trivia || []).map(t => {
       const c = t.carId && Shift.cars.items().find(x => x.id === t.carId);
       if (t.carId && !c) return null;
-      return { ...t, name: t.q, tier: c && c.tier === 3 ? 3 : t.fame, starter: t.fame === 0, family: t.topic || c.type, group: t.topic || c.make, photo: c || null, shown: !!c && names(t, c), car: c ? c.car : none };
+      return { ...t, name: t.q, tier: Math.max(t.fame, c?.tier || 0), starter: t.fame === 0, family: t.topic || c.type, group: t.topic || c.make, photo: c || null, shown: !!c && names(t, c), car: c ? c.car : none };
     }).filter(Boolean),
     build: item => ({ answer: item.a, options: [item.a, ...item.wrong] }),
     option: key => ({ label: key }),

@@ -807,7 +807,7 @@ button.side:active:not(:disabled){transform:translateY(2px)}
 .shelf__pic>.stones{position:absolute;left:3px;bottom:5px;z-index:1} .shelf__item--unseen .stones{opacity:.75}
 .slot .stones{position:absolute;left:8px;top:8px;z-index:1} .slot .pen~.stones,.slot .stones:has(+.pen){left:32px;top:11px}
 .gain__line .stones{margin:0 8px 0 2px;vertical-align:2px}
-.gain--uncommon::after{box-shadow:inset 0 0 0 1.5px var(--r-uncommon)} .gain--rare::after{box-shadow:inset 0 0 0 1.5px var(--r-rare)}
+.gain--common::after{box-shadow:inset 0 0 0 1.5px var(--r-common)} .gain--uncommon::after{box-shadow:inset 0 0 0 1.5px var(--r-uncommon)} .gain--rare::after{box-shadow:inset 0 0 0 1.5px var(--r-rare)}
 .gain--rare .gain__pic{background:radial-gradient(ellipse 60% 50% at 50% 62%,rgba(167,139,250,.42) 0%,rgba(167,139,250,0) 100%)}
 .gain--mythical .gain__pic{background:radial-gradient(ellipse 60% 50% at 50% 62%,rgba(255,142,110,.5) 0%,rgba(255,142,110,0) 100%)}
 .gain--mythical::after{box-shadow:inset 0 0 0 2px var(--r-mythical)}

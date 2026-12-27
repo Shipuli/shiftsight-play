@@ -9,6 +9,9 @@
   const again = { missed: 2, known: 2 }; // the most repeats of each kind in one round
   const missGaps = [2, 4, 8]; // rounds until a missed car returns, by how many times in a row it was missed
   const FULL = 600; // right answers in one game after which every question is as hard as it gets (60% of a small game)
+  // Rare cars are earned by playing. From how many cars named on, how many new rare and mythical ones a round holds:
+  // 0.1 is one in ten rounds. Between them, never more than SPARE a round because the ordinary ones ran out.
+  const RARITY = [[0, 0, 0], [40, .33, 0], [150, .75, .1], [400, 1.5, .25], [800, 3, .6], [1200, 3, 2]], SPARE = 3;
   const memory = 120; // names shown lately, so wrong options take turns
 
   // state is the mode's knowledge (shared by all sets); state.by[setId] holds that set's plan and current round.
@@ -76,6 +79,9 @@
     const LAST = 3;
     const reach = () => { const n = Math.max(got(), Object.values(s.items).filter(r => r.right).length); return n >= 60 ? 2 : n >= 12 ? 1 : 0; };
 
+    const rareness = item => ({ Rare: 1, Mythical: 2 })[item.rarity || item.photo?.rarity] || 0;
+    const allowance = () => RARITY.findLast(([named]) => got() >= named).slice(1).map(n => Math.floor(n + random()));
+
     function optionsFor(item, level, mustInclude) {
       const want = mode.optionCount - 1;
       let candidates = pool.filter(near(item));
@@ -90,6 +96,9 @@
         candidates = candidates.concat(outside.slice(0, 40));
       }
       if (mode.build) {
+        // The other car on screen is never rarer than the one asked about, or it would be seen before its time.
+        const plain = candidates.filter(o => rareness(o) <= rareness(item));
+        if (plain.length > want * 2) candidates = plain;
         // Two cars side by side are both asked about: neither comes back in another pair of the round.
         let busy = new Set();
         if (mode.answerType === 'photo' && slotState.current) {
@@ -151,33 +160,46 @@
       const fresh = [];
       if (s.round === 0) {
         const families = new Set();
-        fresh.push(...take(unseen.filter(i => i.starter && tier(i) < LAST && !families.has(i.family) && families.add(i.family)).map(i => i.id), Math.min(4, size)));
+        fresh.push(...take(unseen.filter(i => i.starter && !rareness(i) && tier(i) < 2 && !families.has(i.family) && families.add(i.family)).map(i => i.id), Math.min(4, size)));
       }
       const wanted = size - missed.length - due.length - last.length;
       // Only the familiar ones while they last.
       let open = reach();
-      // Cars left up to a tier. The last tier opens only when there are no questions left at all.
-      const leftAt = t => { const left = unseen.filter(i => tier(i) <= t && !used.has(i.id) && !cars.has(carOf(i.id))); return t < LAST - 1 ? onePerCar(left.map(i => i.id)).length : left.length; };
+      // Cars left up to a tier, without the rare ones. The last tier opens only when there are no questions left at all.
+      const leftAt = t => { const left = unseen.filter(i => tier(i) <= t && !used.has(i.id) && !cars.has(carOf(i.id)));
+        return t < LAST - 1 ? onePerCar(left.filter(i => !rareness(i)).map(i => i.id)).length : left.length; };
       while (open < LAST && leftAt(open) < wanted - fresh.length) open++;
       unseen = unseen.filter(i => tier(i) <= open);
       // A car asked lately in another game, or a second photo of a car already dealt, waits.
       const recent = new Set(lately), models = new Set([...used].map(id => mode.item(id).car.key));
       const others = unseen.filter(i => !used.has(i.id) && !recent.has(i.car.key) && !models.has(i.car.key) && models.add(i.car.key));
-      if (others.length >= wanted - fresh.length) unseen = others;
-      const groups = new Map();
-      for (const item of unseen) {
-        const key = item.group ?? item.family;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(item.id);
-      }
-      const order = shuffled([...groups.values()]);
+      if (others.filter(i => !rareness(i)).length >= wanted - fresh.length) unseen = others;
       // Two from one group at a time, so a round is mixed.
-      for (let pass = 0; pass < size && fresh.length < wanted; pass++) {
-        for (const ids of order) {
-          if (fresh.length >= wanted) break;
-          fresh.push(...take(ids, Math.min(2, wanted - fresh.length)));
+      const deal = (rare, count) => {
+        const groups = new Map(), most = Math.min(wanted, fresh.length + count), had = fresh.length;
+        for (const item of unseen) {
+          if (rareness(item) !== rare) continue;
+          const key = item.group ?? item.family;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(item.id);
         }
-      }
+        const order = shuffled([...groups.values()]);
+        for (let pass = 0; pass < size && fresh.length < most; pass++) {
+          for (const ids of order) {
+            if (fresh.length >= most) break;
+            fresh.push(...take(ids, Math.min(2, most - fresh.length)));
+          }
+        }
+        return fresh.length - had;
+      };
+      const first = fresh.length, [rare, mythical] = allowance();
+      let special = deal(2, mythical) + deal(1, rare);
+      deal(0, wanted);
+      // The ordinary ones have run out: a few rare ones, and mythical ones only when those are gone too.
+      if (fresh.length < wanted) special += deal(1, SPARE - special);
+      if (fresh.length < wanted && !unseen.some(i => rareness(i) === 1 && !used.has(i.id))) deal(2, SPARE - special);
+      // A rare one may come at any point of the round.
+      fresh.push(...shuffled(fresh.splice(first)));
       // Nothing new left: what was seen longest ago, and only then a missed car before its time.
       const rest = take([...known(), ...seenIds().filter(waiting)], wanted - fresh.length);
       const short = () => wanted - fresh.length - rest.length;
@@ -193,7 +215,9 @@
     }
     // Every car in this part that is not yours yet comes before any that is, one body type after another.
     function planFill() {
-      const wanted = pool.filter(item => !have(item.id));
+      const open = pool.filter(item => !have(item.id)), plain = open.filter(i => !rareness(i));
+      // Rare ones wait here too, unless the part has too little else.
+      const wanted = plain.length >= size ? plain : open;
       const missed = dueMisses(shuffled(wanted).map(i => i.id)).map(id => mode.item(id));
       const used = new Set(missed.map(i => i.id));
       const groups = new Map();

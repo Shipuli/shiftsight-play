@@ -1,14 +1,22 @@
 // The model catalog: every make and model, its generations and versions, and which photo stands for it.
 (root => {
   const Shift = root.Shift;
-  // For questions about a model by name: 3 when every pictured car of that name was never sold here, else 0.
-  let sold = null;
-  Shift.lastTier = key => {
-    if (!sold) {
-      sold = new Map();
-      for (const c of root.CARS || []) { const k = Shift.key(c.make, c.model); sold.set(k, Math.min(sold.get(k) ?? 3, c.tier || 0)); }
+  // For questions about a model by name: how familiar and how rare it is, going by its best known and least rare pictured
+  // car, or by the one photo shown with it. A version that only shares another car's photo is one for later, and a model
+  // with no photo at all waits until the others have been asked.
+  let known = null;
+  Shift.fame = (key, photo) => {
+    if (!known) {
+      known = new Map();
+      for (const c of root.CARS || []) {
+        const k = Shift.key(c.make, c.model), had = known.get(k);
+        known.set(k, { tier: Math.min(had?.tier ?? 3, c.tier || 0),
+          rarity: !had || Shift.rarities.indexOf(c.rarity) > Shift.rarities.indexOf(had.rarity) ? c.rarity : had.rarity });
+      }
     }
-    return sold.get(key) === 3 ? 3 : 0;
+    const shown = root.CAR_BY_ID?.[photo], shared = root.CAR_BY_ID?.[root.PHOTOS?.[key]];
+    if (shown) return { tier: shown.tier || 0, rarity: shown.rarity };
+    return known.get(key) || (shared ? { tier: Math.max(2, shared.tier || 0), rarity: shared.rarity } : { tier: 2.5, rarity: 'Common' });
   };
   let models = null, byKey = null;
   const variant = v => ({ name: v[0], fuel: v[1], power: v[2], drive: v[3], gearbox: v[4], cc: v[5] });

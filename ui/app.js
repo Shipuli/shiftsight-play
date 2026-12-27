@@ -176,7 +176,7 @@
     const all = lib.count(), type = lib.groups('type').find(g => g.name === c.type);
     const turning = live && !reduced.matches;
     return `<button type="button" class="gain gain--joined gain--${c.rarity.toLowerCase()}${turning ? ' is-live' : ''}" data-act="car" data-id="${esc(c.id)}"><span class="gain__pic">${Shift.flow.stack(c)}${result.fromMemory ? penMark : ''}</span>
-      <span class="gain__text"><span class="gain__line">${c.rarity === 'Common' ? 'Joined your library' : `${stones(c.rarity)}${c.rarity}, now yours`}</span><span class="gain__num"><span>${figure(all.in, 'of ' + num(all.total))}</span><span class="gain__and">${esc(type.label)} ${figure(type.in, 'of ' + num(type.total))}</span></span></span></button>`;
+      <span class="gain__text"><span class="gain__line">${stones(c.rarity)}${c.rarity}</span><span class="gain__num"><span>${figure(all.in, 'of ' + num(all.total))}</span><span class="gain__and">${esc(type.label)} ${figure(type.in, 'of ' + num(type.total))}</span></span></span></button>`;
   }
   // A car that was already yours, now named with nothing to choose from.
   function memoryHTML(result) {
